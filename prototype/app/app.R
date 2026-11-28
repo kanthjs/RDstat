@@ -10,7 +10,6 @@ compiler::enableJIT(0)
 if (FALSE) {
   readxl::read_excel
   agricolae::LSD.test
-  nortest::lillie.test
   lmtest::bptest
   mctest::imcdiag
   ragg::agg_png  # PNG plots drawn in R; webR's own png() draws on the browser canvas, which Brave blocks

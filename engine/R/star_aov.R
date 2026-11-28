@@ -46,6 +46,12 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
     stop("The error variance is zero: every plot equals the mean of its treatment, so F and P cannot be computed. Check that the response column holds the plot values and not treatment means repeated on each row.", call. = FALSE)
   }
   n_obs <- as.data.frame(table(d[!is.na(y), factors, drop = FALSE]), stringsAsFactors = FALSE)
+  names(n_obs)[seq_along(factors)] <- factors
+  # with unequal counts aov() gives sequential (type I) sums of squares, so the test of a factor depends on its place
+  if (length(factors) == 2 && length(unique(n_obs$Freq)) > 1) {
+    data_notes <- c(data_notes, sprintf("The treatment combinations have unequal numbers of plots, so the sums of squares are sequential (type I): '%s' is tested first and '%s' after adjusting for it. Choosing the factors in the other order can change their F and P values.",
+                                        factors[1], factors[2]))
+  }
   single <- n_obs[n_obs$Freq == 1, factors, drop = FALSE]
   if (design == "CRD" && nrow(single)) {
     data_notes <- c(data_notes, sprintf("%d treatment(s) have a single observation (%s); their means have no replication and the comparisons involving them are weak.",

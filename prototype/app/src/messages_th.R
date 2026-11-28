@@ -9,6 +9,8 @@ msg_th_rules <- c(
   "The file is empty\\." = "ไฟล์ว่างเปล่า",
   "The file needs a header row, at least two columns and one data row\\." = "ไฟล์ต้องมีแถวชื่อคอลัมน์ อย่างน้อย 2 คอลัมน์ และข้อมูลอย่างน้อย 1 แถว",
   "Column names must be non-empty and unique\\." = "ชื่อคอลัมน์ต้องไม่ว่างและไม่ซ้ำกัน",
+  "Column (\\d+(?:, \\d+)*) has no name\\." = "คอลัมน์ที่ \\1 ไม่มีชื่อ",
+  "The name (.+?) is used more than once\\." = "ชื่อ \\1 ถูกใช้กับมากกว่าหนึ่งคอลัมน์",
   "Repeated the label of (\\d+) merged cells? on every row (?:they|it) covers? \\((\\d+) cells? filled in\\)\\." =
     "เติมป้ายชื่อของเซลล์ที่ผสาน (merge) \\1 กลุ่มลงในทุกแถวที่เซลล์นั้นครอบคลุม (เติม \\2 เซลล์)",
   "Column (.+?): each label was typed once for (\\d+) rows \\(cells merged in Excel\\?\\), so it was repeated on the (\\d+) blank rows below it\\." =
@@ -25,6 +27,10 @@ msg_th_rules <- c(
   "Response '([^']*)': (\\d+) text value\\(s\\) were read as numbers \\(e\\.g\\. (.*?)\\)\\.(?= |$)" = "ผลตอบสนอง '\\1': อ่านค่าที่เก็บเป็นข้อความให้เป็นตัวเลข \\2 ค่า (เช่น \\3)",
   "Response '([^']*)': (\\d+) value\\(s\\) are not numbers and were treated as missing \\(e\\.g\\. (.*?), row (\\d+)\\)\\." =
     "ผลตอบสนอง '\\1': มี \\2 ค่าที่ไม่ใช่ตัวเลข จึงถือเป็นค่าว่าง (เช่น \\3 แถวที่ \\4)",
+  "The treatment combinations have unequal numbers of plots, so the sums of squares are sequential \\(type I\\): '([^']*)' is tested first and '([^']*)' after adjusting for it\\. Choosing the factors in the other order can change their F and P values\\." =
+    "แต่ละชุดกรรมวิธีมีจำนวนแปลงไม่เท่ากัน ผลบวกกำลังสองจึงคำนวณแบบลำดับ (type I): ทดสอบ '\\1' ก่อน แล้วจึงทดสอบ '\\2' หลังปรับด้วย '\\1' ถ้าเลือกปัจจัยสลับลำดับกัน ค่า F และ P อาจเปลี่ยน",
+  "Response '([^']*)' has negative values or a mean of zero or less, so its CV is not meaningful\\." =
+    "ผลตอบสนอง '\\1' มีค่าติดลบหรือค่าเฉลี่ยไม่เกินศูนย์ ค่า CV จึงไม่มีความหมาย",
   "Response '([^']*)': (\\d+) infinite value\\(s\\) were treated as missing\\." = "ผลตอบสนอง '\\1': ค่าอนันต์ \\2 ค่าถือเป็นค่าว่าง",
   "Column '([^']*)': extra spaces were removed from (\\d+) label\\(s\\)\\." = "คอลัมน์ '\\1': ลบช่องว่างที่เกินออกจากป้ายชื่อ \\2 ค่า",
   "Column '([^']*)': labels that differ only in upper/lower case are treated as different levels \\((.*?)\\)\\. Check for typing errors\\." =
@@ -38,6 +44,8 @@ msg_th_rules <- c(
   "The factor '([^']*)' needs at least two levels \\(it has (\\d+)\\)\\." = "ปัจจัย '\\1' ต้องมีอย่างน้อย 2 ระดับ (ตอนนี้มี \\2 ระดับ)",
   "The factor '([^']*)' has a different level on every row \\((\\d+) levels\\); it looks like an ID or a continuous measurement, not a treatment\\." =
     "ปัจจัย '\\1' มีค่าไม่ซ้ำกันเลยทุกแถว (\\2 ระดับ) ดูเหมือนเป็นรหัสหรือค่าที่วัดได้ ไม่ใช่กรรมวิธี",
+  "If it is the treatment, each treatment has a single plot: an analysis of variance needs replicated plots\\." =
+    "ถ้าคอลัมน์นี้เป็นกรรมวิธีจริง แสดงว่าแต่ละกรรมวิธีมีแปลงเดียว การวิเคราะห์ความแปรปรวนต้องมีแปลงซ้ำ",
   "Column '([^']*)' has (\\d+) levels for (\\d+) rows; check that this is a treatment factor\\." = "คอลัมน์ '\\1' มี \\2 ระดับจากข้อมูล \\3 แถว โปรดตรวจว่าเป็นคอลัมน์กรรมวิธีจริง",
   "The block column '([^']*)' needs at least two levels\\." = "คอลัมน์บล็อก '\\1' ต้องมีอย่างน้อย 2 ระดับ",
   "(\\d+) of (\\d+) rows are used in the analysis\\." = "ใช้ข้อมูลในการวิเคราะห์ \\1 จาก \\2 แถว",

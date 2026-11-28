@@ -158,10 +158,13 @@ star_table_from_cells <- function(raw, notes = character()) {
   # the header is the first row with at least two cells and no fewer cells than most of the rows that follow it
   # (a title line has one cell, or fewer than the table is wide). The median, not the maximum, so that a note typed
   # beside one plot does not push the header down; an empty top-left cell (row names written by R) counts as filled.
+  # One blank cell among the names (a column whose name was forgotten) still makes a header, so that the reading stops
+  # with a message naming that column instead of taking the first data row as the names.
   hdr <- 1L
   for (i in seq_len(min(nrow(m), 20L))) {
     nxt <- filled[seq.int(i + 1L, length.out = min(5L, nrow(m) - i))]
-    if (filled[i] >= 2 && (!length(nxt) || filled[i] + (!nzchar(m[i, 1])) >= stats::median(nxt))) { hdr <- i; break }
+    if (filled[i] >= 2 && (!length(nxt) || filled[i] + (!nzchar(m[i, 1])) >= stats::median(nxt) ||
+                           (max(which(nzchar(m[i, ]))) >= stats::median(nxt) && sum(!nzchar(m[i, seq_len(max(which(nzchar(m[i, ]))))])) == 1))) { hdr <- i; break }
   }
   if (hdr > 1) {
     skipped <- apply(m[seq_len(hdr - 1), , drop = FALSE], 1, \(r) paste(r[nzchar(r)], collapse = " "))
@@ -195,7 +198,12 @@ star_table_from_cells <- function(raw, notes = character()) {
   fd <- star_fill_down(m, nm)
   m <- fd$m; notes <- c(notes, fd$notes)
   if (length(nm) < 2 || nrow(m) < 1) stop("The file needs a header row, at least two columns and one data row.")
-  if (anyDuplicated(nm) || any(!nzchar(nm))) stop("Column names must be non-empty and unique.")
+  if (anyDuplicated(nm) || any(!nzchar(nm))) {
+    stop("Column names must be non-empty and unique.",
+         if (any(!nzchar(nm))) sprintf(" Column %s has no name.", paste(which(!nzchar(nm)), collapse = ", ")),
+         if (anyDuplicated(nm)) sprintf(" The name %s is used more than once.", paste0("'", unique(nm[duplicated(nm)]), "'", collapse = ", ")),
+         call. = FALSE)
+  }
   m[m == ""] <- NA
   df <- as.data.frame(m, stringsAsFactors = FALSE)
   names(df) <- nm

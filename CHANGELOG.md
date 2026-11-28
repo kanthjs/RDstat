@@ -3,6 +3,13 @@
 Changes to the RDstat web app that can affect results are marked **(results)**. The version is shown in the app's About tab and in every downloaded file.
 
 ## 0.1.0 (unreleased)
+- Column names with spaces, brackets or Thai letters (e.g. `Yield (kg/ha)`, `ผลผลิต`) no longer stop the analysis of variance with "undefined columns selected".
+- Values with a Thai unit (`10.1 กก.`) are read as numbers.
+- The note "text values were read as numbers" appears only for values R would not read itself (decimal commas, units), not for plain numbers such as `12.0`.
+- A header with one blank column name is read as the header and stops with a message naming the column (it was taken as a title line and the first data row became the names); a repeated name is named too.
+- A note says when the CV is not meaningful (negative values, or a mean of zero or less); an RCBD with a single block says so instead of calling the treatment an ID; an unreplicated CRD says that each treatment has a single plot.
+- A two-factor CRD with unequal numbers of plots notes that its sums of squares are sequential (type I), so the order of the factors can change their F and P values.
+- `prototype/tests/test_fuzz.R` feeds 65 malformed files through the app and writes `fuzz_report.txt`; `engine/tests/testthat/test-star-messy-data.R` keeps the cases it found.
 - Correlation and regression get the "สรุปผล (ภาษาไทย)" card with a Copy button, as the analysis of variance and t test have: the number of significant pairs and the strongest pair with its direction; whether the model is significant, the share of variation explained, the significant terms and the optimum of a curve.
 - The Thai wording of messages now also covers the t test, correlation, regression, Welch's ANOVA, the rank-based tests and trimmed means.
 - The app tests also run on every push to main (they ran only on pull requests).

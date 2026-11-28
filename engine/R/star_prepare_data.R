@@ -18,7 +18,7 @@ star_parse_number <- function(x) {
   s[tolower(s) %in% c("", "na", "n/a", "nan", "null", "none", "missing", "-", "--", ".")] <- NA
   s <- sub("%$", "", s) # 12.5% -> 12.5
   s <- sub("^\\$\\s*(?=[-+]?[0-9.,])", "", s, perl = TRUE) # leading dollar sign
-  s <- sub("(?<=[0-9.])\\s*[A-Za-z/%]+$", "", s, perl = TRUE) # trailing unit (kg, g/plot)
+  s <- sub("(?<=[0-9.])\\s*[A-Za-z\u0E01-\u0E5B][A-Za-z\u0E01-\u0E5B/%.]*$", "", s, perl = TRUE) # trailing unit (kg, g/plot, กก.)
   s <- gsub(" ", "", s)
   # decimal comma ("12,5") versus thousands separator ("1,250.5" / "1,250")
   has_dot <- grepl(".", s, fixed = TRUE)
@@ -61,7 +61,8 @@ star_prepare_data <- function(data, response, factors, block = NULL) {
         "'). Choose a numeric column."
       )
     }
-    changed <- !is.na(y) & as.character(y_raw) != as.character(y)
+    # only the values R itself would not read as numbers ("10,5", "12 kg"), not "12.0" or "1.2e+13"
+    changed <- !is.na(y) & is.na(suppressWarnings(as.numeric(trimws(as.character(y_raw)))))
     if (any(changed)) {
       note(
         "Response '", response, "': ", sum(changed), " text value(s) were read as numbers (e.g. '",
@@ -141,16 +142,22 @@ star_prepare_data <- function(data, response, factors, block = NULL) {
   if (n_miss > 0) note("Response '", response, "' has ", n_miss, " missing value(s) out of ", nrow(d), " rows.")
   if (sum(!is.na(d[[response]])) < 3) stop("The response '", response, "' needs at least 3 non-missing values.")
   if (length(unique(stats::na.omit(d[[response]]))) < 2) stop("The response '", response, "' is constant; there is nothing to analyse.")
+  # the CV divides by the mean, so it means something only for values measured from a true zero (yield, height)
+  if (any(d[[response]] < 0, na.rm = TRUE) || mean(d[[response]], na.rm = TRUE) <= 0) {
+    note("Response '", response, "' has negative values or a mean of zero or less, so its CV is not meaningful.")
+  }
+  # a single block is reported as such, before the treatment is mistaken for an ID (one row per treatment)
+  if (!is.null(block) && nlevels(d[[block]]) < 2) stop("The block column '", block, "' needs at least two levels.")
   for (nm in factors) {
     if (nlevels(d[[nm]]) < 2) stop("The factor '", nm, "' needs at least two levels (it has ", nlevels(d[[nm]]), ").")
     if (nlevels(d[[nm]]) >= nrow(d)) {
-      stop("The factor '", nm, "' has a different level on every row (", nlevels(d[[nm]]), " levels); it looks like an ID or a continuous measurement, not a treatment.")
+      stop("The factor '", nm, "' has a different level on every row (", nlevels(d[[nm]]), " levels); it looks like an ID or a continuous measurement, not a treatment.",
+           " If it is the treatment, each treatment has a single plot: an analysis of variance needs replicated plots.")
     }
     if (nlevels(d[[nm]]) > 0.5 * nrow(d)) {
       note("Column '", nm, "' has ", nlevels(d[[nm]]), " levels for ", nrow(d), " rows; check that this is a treatment factor.")
     }
   }
-  if (!is.null(block) && nlevels(d[[block]]) < 2) stop("The block column '", block, "' needs at least two levels.")
   if (n0 != nrow(d)) note(nrow(d), " of ", n0, " rows are used in the analysis.")
   structure(d, notes = notes)
 }
