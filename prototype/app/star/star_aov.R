@@ -28,8 +28,14 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   # out) and for an RCBD in which every block x treatment cell has the same count and no response is missing, so
   # that model is fitted directly here. An RCBD with missing plots has them estimated by least squares
   # (.star_estimate_missing) and its error df reduced, as STAR does.
+  type2 <- FALSE
   if (design == "CRD" || (!anyNA(y) && .star_is_balanced(d[c(block, factors)]))) {
     raw <- .star_anova_table(summary(stats::aov(.star_aov_formula(response, factors, block), data = d)))
+    type2 <- design == "CRD" && length(factors) == 2 && length(unique(table(d[!is.na(y), factors]))) > 1
+    if (type2) {
+      raw <- .star_type2(raw, d, response, factors)
+      data_notes <- c(data_notes, "The treatment combinations have unequal numbers of plots, so the main effects use type II sums of squares: each factor is adjusted for the other, so the order of the factors does not matter, and the sums of squares do not add up to the total.")
+    }
     if (anyNA(y)) data_notes <- c(data_notes, sprintf("The %d row(s) with a missing response were left out of the analysis.", sum(is.na(y))))
   } else {
     est <- .star_estimate_missing(d, response, factors, block)
@@ -47,11 +53,6 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   }
   n_obs <- as.data.frame(table(d[!is.na(y), factors, drop = FALSE]), stringsAsFactors = FALSE)
   names(n_obs)[seq_along(factors)] <- factors
-  # with unequal counts aov() gives sequential (type I) sums of squares, so the test of a factor depends on its place
-  if (length(factors) == 2 && length(unique(n_obs$Freq)) > 1) {
-    data_notes <- c(data_notes, sprintf("The treatment combinations have unequal numbers of plots, so the sums of squares are sequential (type I): '%s' is tested first and '%s' after adjusting for it. Choosing the factors in the other order can change their F and P values.",
-                                        factors[1], factors[2]))
-  }
   single <- n_obs[n_obs$Freq == 1, factors, drop = FALSE]
   if (design == "CRD" && nrow(single)) {
     data_notes <- c(data_notes, sprintf("%d treatment(s) have a single observation (%s); their means have no replication and the comparisons involving them are weak.",
@@ -91,7 +92,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   structure(
     list(
       anova = anova, effects = effects, means = means, cells = cells, simple = simple,
-      grand_mean = grand_mean, cv = cv, test = test, tests_used = tests_used,
+      grand_mean = grand_mean, cv = cv, ss_type = if (isTRUE(type2)) "II" else "I", test = test, tests_used = tests_used,
       alpha = alpha, design = design, response = response, treatment = factors[1], factors = factors,
       block = block, p_treatment = effects$P[1], significant = effects$Significant[1],
       interaction_significant = interaction_sig, summary = summary_text, apa = apa,
@@ -109,6 +110,23 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   t[nrow(t) + 1, 1:2] <- c(sum(t[[1]]), sum(t[[2]]))
   rownames(t)[nrow(t)] <- "Total"
   t
+}
+
+# Type II sums of squares for the two main effects of an unbalanced two-factor CRD: each factor adjusted for the other,
+# SS(A | B) = RSS(y ~ B) - RSS(y ~ A + B), as car::Anova(type = 2). aov() gives sequential (type I) ones, which depend
+# on the order of the factors when the counts are unequal. The interaction (last) and the error are the same in both.
+# The Total row keeps the total sum of squares, which the rows no longer add up to.
+.star_type2 <- function(raw, d, response, factors) {
+  dd <- d[!is.na(d[[response]]), , drop = FALSE]
+  rss <- \(terms) stats::deviance(stats::lm(.star_aov_formula(response, terms), data = dd))
+  full <- stats::deviance(stats::lm(stats::as.formula(paste0("`", response, "` ~ `", factors[1], "` + `", factors[2], "`")), data = dd))
+  e <- nrow(raw) - 1L # the Error row
+  raw[1:2, 2] <- c(rss(factors[2]) - full, rss(factors[1]) - full)
+  raw[1:2, 3] <- raw[1:2, 2] / raw[1:2, 1]
+  raw[1:2, 4] <- raw[1:2, 3] / raw[e, 3]
+  raw[1:2, 5] <- stats::pf(raw[1:2, 4], raw[1:2, 1], raw[e, 1], lower.tail = FALSE)
+  raw[nrow(raw), 2] <- sum((dd[[response]] - mean(dd[[response]]))^2)
+  raw
 }
 
 .star_aov_formula <- function(response, factors, block = NULL) {

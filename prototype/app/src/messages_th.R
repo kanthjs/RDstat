@@ -26,19 +26,19 @@ msg_th_rules <- c(
     "คอลัมน์ผลตอบสนอง '\\1' ส่วนใหญ่เป็นข้อความ (\\2 จาก \\3 ค่าไม่ใช่ตัวเลข เช่น \\4) โปรดเลือกคอลัมน์ที่เป็นตัวเลข",
   "Response '([^']*)': (\\d+) text value\\(s\\) were read as numbers \\(e\\.g\\. (.*?)\\)\\.(?= |$)" = "ผลตอบสนอง '\\1': อ่านค่าที่เก็บเป็นข้อความให้เป็นตัวเลข \\2 ค่า (เช่น \\3)",
   "Response '([^']*)': (\\d+) value\\(s\\) are not numbers and were treated as missing \\(e\\.g\\. (.*?), row (\\d+)\\)\\." =
-    "ผลตอบสนอง '\\1': มี \\2 ค่าที่ไม่ใช่ตัวเลข จึงถือเป็นค่าว่าง (เช่น \\3 แถวที่ \\4)",
-  "The treatment combinations have unequal numbers of plots, so the sums of squares are sequential \\(type I\\): '([^']*)' is tested first and '([^']*)' after adjusting for it\\. Choosing the factors in the other order can change their F and P values\\." =
-    "แต่ละชุดกรรมวิธีมีจำนวนแปลงไม่เท่ากัน ผลบวกกำลังสองจึงคำนวณแบบลำดับ (type I): ทดสอบ '\\1' ก่อน แล้วจึงทดสอบ '\\2' หลังปรับด้วย '\\1' ถ้าเลือกปัจจัยสลับลำดับกัน ค่า F และ P อาจเปลี่ยน",
+    "ผลตอบสนอง '\\1': มี \\2 ค่าที่ไม่ใช่ตัวเลข จึงถือเป็นค่าที่หายไป (เช่น \\3 แถวที่ \\4)",
+  "The treatment combinations have unequal numbers of plots, so the main effects use type II sums of squares: each factor is adjusted for the other, so the order of the factors does not matter, and the sums of squares do not add up to the total\\." =
+    "แต่ละชุดกรรมวิธีมีจำนวนแปลงไม่เท่ากัน อิทธิพลหลักจึงใช้ผลบวกกำลังสองแบบ type II คือแต่ละปัจจัยถูกปรับด้วยอีกปัจจัยหนึ่ง ลำดับของปัจจัยจึงไม่มีผล และผลบวกกำลังสองของแต่ละแถวรวมกันไม่เท่ากับผลรวมทั้งหมด",
   "Response '([^']*)' has negative values or a mean of zero or less, so its CV is not meaningful\\." =
     "ผลตอบสนอง '\\1' มีค่าติดลบหรือค่าเฉลี่ยไม่เกินศูนย์ ค่า CV จึงไม่มีความหมาย",
-  "Response '([^']*)': (\\d+) infinite value\\(s\\) were treated as missing\\." = "ผลตอบสนอง '\\1': ค่าอนันต์ \\2 ค่าถือเป็นค่าว่าง",
+  "Response '([^']*)': (\\d+) infinite value\\(s\\) were treated as missing\\." = "ผลตอบสนอง '\\1': ค่าอนันต์ \\2 ค่าถือเป็นค่าที่หายไป",
   "Column '([^']*)': extra spaces were removed from (\\d+) label\\(s\\)\\." = "คอลัมน์ '\\1': ลบช่องว่างที่เกินออกจากป้ายชื่อ \\2 ค่า",
   "Column '([^']*)': labels that differ only in upper/lower case are treated as different levels \\((.*?)\\)\\. Check for typing errors\\." =
     "คอลัมน์ '\\1': ป้ายชื่อที่ต่างกันแค่ตัวพิมพ์ใหญ่/เล็กถูกนับเป็นคนละระดับ (\\2) โปรดตรวจว่าพิมพ์ผิดหรือไม่",
   "Column '([^']*)': (\\d+) row\\(s\\) have no label\\." = "คอลัมน์ '\\1': มี \\2 แถวที่ไม่มีป้ายชื่อ",
   "(\\d+) row\\(s\\) with a missing treatment or block label were removed \\(row (.*?)\\)\\.(?= |$)" = "ตัดแถวที่ไม่มีชื่อกรรมวิธีหรือบล็อกออก \\1 แถว (แถวที่ \\2)",
   "No rows are left after removing rows with missing treatment or block labels\\." = "ไม่เหลือข้อมูลหลังตัดแถวที่ไม่มีชื่อกรรมวิธีหรือบล็อกออก",
-  "Response '([^']*)' has (\\d+) missing value\\(s\\) out of (\\d+) rows\\." = "ผลตอบสนอง '\\1' มีค่าว่าง \\2 ค่า จากทั้งหมด \\3 แถว",
+  "Response '([^']*)' has (\\d+) missing value\\(s\\) out of (\\d+) rows\\." = "ผลตอบสนอง '\\1' มีค่าที่หายไป \\2 ค่า จากทั้งหมด \\3 แถว",
   "The response '([^']*)' needs at least 3 non-missing values\\." = "ผลตอบสนอง '\\1' ต้องมีค่าที่ไม่ว่างอย่างน้อย 3 ค่า",
   "The response '([^']*)' is constant; there is nothing to analyse\\." = "ผลตอบสนอง '\\1' มีค่าเท่ากันทุกแถว จึงไม่มีอะไรให้วิเคราะห์",
   "The factor '([^']*)' needs at least two levels \\(it has (\\d+)\\)\\." = "ปัจจัย '\\1' ต้องมีอย่างน้อย 2 ระดับ (ตอนนี้มี \\2 ระดับ)",
@@ -70,7 +70,7 @@ msg_th_rules <- c(
   "(\\d+) of them have no row in the data\\." = "ในจำนวนนี้มี \\1 แปลงที่ไม่มีแถวอยู่ในข้อมูลเลย",
   "The layout is not complete: an RCBD needs every treatment in every block\\." = "ผังข้อมูลไม่ครบ: RCBD ต้องมีครบทุกกรรมวิธีในทุกบล็อก",
   " ?\\(Plots with no row are treated as missing, and at most 10% can be estimated; here (\\d+) of (\\d+)\\.\\)" =
-    " (แปลงที่ไม่มีแถวในข้อมูลจะถือเป็นค่าที่หาย ซึ่งประมาณค่าแทนได้ไม่เกิน 10% ในข้อมูลนี้มี \\1 จาก \\2 แปลง)",
+    " (แปลงที่ไม่มีแถวในข้อมูลจะถือเป็นค่าที่หายไป ซึ่งประมาณค่าแทนได้ไม่เกิน 10% ในข้อมูลนี้มี \\1 จาก \\2 แปลง)",
   "The missing values cannot be estimated: a treatment or block has too few observed plots\\." = "ประมาณค่าที่หายไปไม่ได้ เพราะบางกรรมวิธีหรือบล็อกมีแปลงที่มีข้อมูลน้อยเกินไป",
 
   # ---- layout problems (.star_layout_problem) ----
@@ -91,7 +91,7 @@ msg_th_rules <- c(
     "split plot ใน CRD ต้องมีคอลัมน์ซ้ำ (หมายเลขของแปลงหลักแต่ละแปลงภายในระดับของปัจจัยแปลงหลัก)",
   "A split-plot analysis needs a block \\(replication\\) column\\." = "การวิเคราะห์ split plot ต้องมีคอลัมน์บล็อก (ซ้ำ)",
   "The response has (\\d+) missing value\\(s\\); the split-plot analysis needs a complete, balanced layout\\. Remove or fill them in and try again\\." =
-    "ผลตอบสนองมีค่าว่าง \\1 ค่า การวิเคราะห์ split plot ต้องมีข้อมูลครบและสมดุล โปรดตัดแถวนั้นออกหรือเติมค่าแล้วลองใหม่",
+    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า การวิเคราะห์ split plot ต้องมีข้อมูลครบและสมดุล โปรดตัดแถวนั้นออกหรือเติมค่าแล้วลองใหม่",
   "The layout is not complete and balanced: each (.+?) combination must appear exactly once\\." = "ผังข้อมูลไม่ครบหรือไม่สมดุล: แต่ละชุด \\1 ต้องมีข้อมูลพอดี 1 แถว",
   "Could not fit this split-plot model\\." = "ฟิตโมเดล split plot นี้ไม่ได้",
 
@@ -100,6 +100,8 @@ msg_th_rules <- c(
   "A combined analysis needs an environment column \\(site, season or year\\)\\." = "การวิเคราะห์รวมต้องมีคอลัมน์สภาพแวดล้อม (สถานที่ ฤดู หรือปี)",
   "A combined RCBD analysis needs a block \\(replication\\) column\\." = "การวิเคราะห์รวมแบบ RCBD ต้องมีคอลัมน์บล็อก (ซ้ำ)",
   "The environment column '([^']*)' needs at least two levels\\." = "คอลัมน์สภาพแวดล้อม '\\1' ต้องมีอย่างน้อย 2 ระดับ",
+  "With only (\\d+) environments the treatment is tested with (\\d+) error degrees of freedom \\(the (.+?) x (.+?) interaction\\), so the test has little power; random environments need more sites or years\\." =
+    "มีสภาพแวดล้อมเพียง \\1 แห่ง/ครั้ง การทดสอบกรรมวิธีจึงมีองศาอิสระของความคลาดเคลื่อนเพียง \\2 (จากปฏิสัมพันธ์ \\3 × \\4) อำนาจการทดสอบต่ำ การถือว่าสภาพแวดล้อมเป็นอิทธิพลสุ่มควรมีหลายสถานที่หรือหลายปี",
   "Every treatment must appear in every environment\\." = "ทุกกรรมวิธีต้องมีข้อมูลในทุกสภาพแวดล้อม",
   "Some are missing \\(a missing yield also counts\\); estimate or remove them and try again\\." = "บางชุดขาดหายไป (ค่าผลผลิตที่ว่างก็นับด้วย) โปรดประมาณค่าหรือตัดออกแล้วลองใหม่",
   "Could not fit the combined model\\." = "ฟิตโมเดลการวิเคราะห์รวมไม่ได้",
@@ -110,7 +112,7 @@ msg_th_rules <- c(
     "การวิเคราะห์วัดซ้ำใน CRD ต้องมีคอลัมน์แปลง (หมายเลขแปลงภายในแต่ละกรรมวิธี: 1, 2, 3, ...)",
   "A repeated-measures analysis in RCBD needs a block \\(replication\\) column\\." = "การวิเคราะห์วัดซ้ำใน RCBD ต้องมีคอลัมน์บล็อก (ซ้ำ)",
   "The response has (\\d+) missing value\\(s\\); the repeated-measures analysis needs every plot measured at every time\\. Remove the plots with missing values or fill them in and try again\\." =
-    "ผลตอบสนองมีค่าว่าง \\1 ค่า การวิเคราะห์วัดซ้ำต้องมีข้อมูลของทุกแปลงในทุกครั้งที่วัด โปรดตัดแปลงที่มีค่าว่างออกหรือเติมค่าแล้วลองใหม่",
+    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า การวิเคราะห์วัดซ้ำต้องมีข้อมูลของทุกแปลงในทุกครั้งที่วัด โปรดตัดแปลงที่มีค่าที่หายไปออกหรือเติมค่าแล้วลองใหม่",
   "The time factor needs at least two times\\." = "ปัจจัยเวลาต้องมีอย่างน้อย 2 ครั้ง",
   "The layout is not complete: each plot \\((.+?)\\) must have exactly one value at each level of (.+?)\\.(?= |$)" = "ผังข้อมูลไม่ครบ: แต่ละแปลง (\\1) ต้องมีค่าพอดี 1 ค่าในแต่ละระดับของ \\2",
 
@@ -143,18 +145,18 @@ msg_th_rules <- c(
   "The variable '([^']*)' contains no numbers\\." = "ตัวแปร '\\1' ไม่มีค่าที่เป็นตัวเลข",
   "The variable '([^']*)' is mostly text \\(e\\.g\\. (.*?)\\); choose a numeric column\\." = "ตัวแปร '\\1' ส่วนใหญ่เป็นข้อความ (เช่น \\2) โปรดเลือกคอลัมน์ที่เป็นตัวเลข",
   "Variable '([^']*)': (\\d+) value\\(s\\) are not numbers and were treated as missing \\(e\\.g\\. (.*?), row (\\d+)\\)\\." =
-    "ตัวแปร '\\1': มี \\2 ค่าที่ไม่ใช่ตัวเลข จึงถือเป็นค่าว่าง (เช่น \\3 แถวที่ \\4)",
-  "Variable '([^']*)': (\\d+) infinite value\\(s\\) were treated as missing\\." = "ตัวแปร '\\1': ค่าอนันต์ \\2 ค่าถือเป็นค่าว่าง",
+    "ตัวแปร '\\1': มี \\2 ค่าที่ไม่ใช่ตัวเลข จึงถือเป็นค่าที่หายไป (เช่น \\3 แถวที่ \\4)",
+  "Variable '([^']*)': (\\d+) infinite value\\(s\\) were treated as missing\\." = "ตัวแปร '\\1': ค่าอนันต์ \\2 ค่าถือเป็นค่าที่หายไป",
   "Choose at least two variables\\." = "โปรดเลือกตัวแปรอย่างน้อย 2 ตัว",
   "The variable '([^']*)' is constant \\(or has fewer than two values\\); it cannot be correlated\\." = "ตัวแปร '\\1' มีค่าเท่ากันทุกแถว (หรือมีน้อยกว่า 2 ค่า) จึงหาสหสัมพันธ์ไม่ได้",
   "Some pairs have fewer than 10 observations; correlations from so few points are unreliable\\." = "บางคู่มีข้อมูลน้อยกว่า 10 ค่า สหสัมพันธ์ที่คำนวณจากข้อมูลน้อยขนาดนี้เชื่อถือได้ต่ำ",
   "Some correlations could not be computed \\(fewer than 3 complete pairs\\)\\." = "บางคู่คำนวณสหสัมพันธ์ไม่ได้ (มีข้อมูลครบคู่น้อยกว่า 3 คู่)",
-  "Rows with a missing value are left out pair by pair, so N differs between pairs\\." = "แถวที่มีค่าว่างถูกตัดออกทีละคู่ จำนวนข้อมูล (N) ของแต่ละคู่จึงไม่เท่ากัน",
+  "Rows with a missing value are left out pair by pair, so N differs between pairs\\." = "แถวที่มีค่าที่หายไปถูกตัดออกทีละคู่ จำนวนข้อมูล (N) ของแต่ละคู่จึงไม่เท่ากัน",
 
   # ---- regression ----
   "Choose at least one predictor\\." = "โปรดเลือกตัวแปรอิสระอย่างน้อย 1 ตัว",
   "A polynomial \\(degree > 1\\) needs exactly one predictor\\." = "สมการพหุนาม (กำลังมากกว่า 1) ต้องมีตัวแปรอิสระเพียง 1 ตัว",
-  "(\\d+) of (\\d+) rows have a missing value and were left out \\(row (.*?)\\)\\.(?= |$)" = "ตัด \\1 จาก \\2 แถวที่มีค่าว่างออก (แถวที่ \\3)",
+  "(\\d+) of (\\d+) rows have a missing value and were left out \\(row (.*?)\\)\\.(?= |$)" = "ตัด \\1 จาก \\2 แถวที่มีค่าที่หายไปออก (แถวที่ \\3)",
   "Too few complete rows \\((\\d+)\\) for a model with (\\d+) predictor term\\(s\\); at least (\\d+) are needed\\." =
     "ข้อมูลที่ครบมีเพียง \\1 แถว น้อยเกินไปสำหรับโมเดลที่มี \\2 พจน์ ต้องมีอย่างน้อย \\3 แถว",
   "The variable '([^']*)' is constant; it cannot be used in a regression\\." = "ตัวแปร '\\1' มีค่าเท่ากันทุกแถว จึงใช้ในการถดถอยไม่ได้",

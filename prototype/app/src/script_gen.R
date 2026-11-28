@@ -225,9 +225,20 @@ script_aov <- function(r, file = NULL) {
     sprintf("d <- d[complete.cases(d[c(\"y\", %s)]), ]   # rows with a missing value are left out", paste(r_str(c(f, blk)), collapse = ", ")),
     "",
     sprintf("fit <- aov(y ~ %s, data = d)", fml),
-    "summary(fit)                         # analysis of variance table",
+    if (identical(r$ss_type, "II")) "summary(fit)                         # sequential (type I) table; the app shows the type II one below" else "summary(fit)                         # analysis of variance table",
     "dfe <- df.residual(fit); mse <- deviance(fit) / dfe   # error df and mean square",
     "cv <- 100 * sqrt(mse) / mean(d$y)    # coefficient of variation (%)",
+    if (identical(r$ss_type, "II")) c(
+      "",
+      "# the plots are unequal in number, so the main effects use type II sums of squares: each factor adjusted for the",
+      "# other, SS(A | B) = RSS(y ~ B) - RSS(y ~ A + B); the same as car::Anova(lm(y ~ A * B), type = 2)",
+      sprintf("rss <- function(f) deviance(lm(f, data = d)); full <- rss(y ~ %s + %s)", bt(f[1]), bt(f[2])),
+      "tab <- as.data.frame(summary(fit)[[1]])",
+      sprintf("tab[1:2, \"Sum Sq\"] <- c(rss(y ~ %s) - full, rss(y ~ %s) - full)", bt(f[2]), bt(f[1])),
+      "tab[1:2, \"Mean Sq\"] <- tab[1:2, \"Sum Sq\"] / tab[1:2, \"Df\"]",
+      "tab[1:2, \"F value\"] <- tab[1:2, \"Mean Sq\"] / mse",
+      "tab[1:2, \"Pr(>F)\"] <- pf(tab[1:2, \"F value\"], tab[1:2, \"Df\"], dfe, lower.tail = FALSE)",
+      "tab                                  # type II analysis of variance table"),
     "",
     "# mean comparisons: use them for effects that are significant",
     if (length(f) == 2) "# (with two factors, compare the main effects only when the interaction is not significant)",
@@ -356,7 +367,8 @@ script_split <- function(r, file = NULL, title = NULL) {
   paste(c(head, "", body), collapse = "\n")
 }
 
-# Combined analysis of one treatment factor over environments (sites, seasons, years), environments fixed as in STAR.
+# Combined analysis of one treatment factor over environments (sites, seasons, years), environments fixed as in STAR,
+# or random (r$env_effect), when the treatment is tested against the treatment x environment interaction.
 # RCBD: y ~ env + env:block + trt + trt:env, with the environment tested against block within environment and the other
 # terms against the pooled error. CRD: y ~ env + trt + trt:env. Each environment is also analysed on its own and the
 # error variances are compared with Bartlett's test.
@@ -389,7 +401,13 @@ script_combined <- function(r, file = NULL) {
       "# the environment is tested against block within environment",
       "f_env <- tab[[\"Mean Sq\"]][i_env] / ms_rep",
       "p_env <- pf(f_env, tab$Df[i_env], df_rep, lower.tail = FALSE)"),
-    "tab                                  # the F tests in this table use the pooled error",
+    if (identical(r$env_effect, "random")) c(
+      sprintf("# %s is random: the treatment is tested against the %s x %s interaction (McIntosh 1983)", env, trt, env),
+      "df_int <- tab$Df[i_int]; ms_int <- tab[[\"Mean Sq\"]][i_int]",
+      "tab[i_trt, \"F value\"] <- tab[[\"Mean Sq\"]][i_trt] / ms_int",
+      "tab[i_trt, \"Pr(>F)\"] <- pf(tab[i_trt, \"F value\"], tab$Df[i_trt], df_int, lower.tail = FALSE)",
+      "tab                                  # the treatment against the interaction, the other F tests against the pooled error")
+    else "tab                                  # the F tests in this table use the pooled error",
     if (rcbd) "c(F = f_env, p = p_env)           # environment, against block within environment",
     "cv <- 100 * sqrt(mse) / mean(d$y)",
     "",
@@ -407,7 +425,8 @@ script_combined <- function(r, file = NULL) {
     "",
     "# mean comparisons: use them for effects that are significant (the main effects when the interaction is not)",
     "cmp <- list()",
-    sprintf("cmp[[%s]] <- %s", r_str(trt), script_compare(r$tests_used[[trt]], "d$y", sprintf("d[[%s]]", r_str(trt)), r$alpha, "dfe", "mse")),
+    sprintf("cmp[[%s]] <- %s", r_str(trt), script_compare(r$tests_used[[trt]], "d$y", sprintf("d[[%s]]", r_str(trt)), r$alpha,
+                                                          if (identical(r$env_effect, "random")) "df_int" else "dfe", if (identical(r$env_effect, "random")) "ms_int" else "mse")),
     sprintf("cmp[[%s]] <- %s", r_str(env), script_compare(r$tests_used[[env]], "d$y", sprintf("d[[%s]]", r_str(env)), r$alpha, if (rcbd) "df_rep" else "dfe", if (rcbd) "ms_rep" else "mse")),
     "cmp")
   if (isTRUE(r$interaction_significant)) {

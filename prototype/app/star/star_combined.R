@@ -3,7 +3,9 @@
 ##   design = "RCBD": y ~ Env + Rep(Env) + T + T:Env. Env is tested against Rep within Env; Rep within Env, T and
 ##                    T:Env against the pooled error.
 ##   design = "CRD" : y ~ Env + T + T:Env, every effect tested against the pooled error.
-## Environments are fixed effects (as in STAR). Mean separation follows STAR: with a significant T x Env interaction
+## Environments are fixed effects by default (as in STAR). With env_effect = "random" (sites or years seen as a sample of
+## the environments the results should hold for; McIntosh 1983) the treatment is tested against the T x Env
+## interaction instead of the pooled error, and its means are compared with that mean square and df. Mean separation follows STAR: with a significant T x Env interaction
 ## the treatments are compared within each environment and the environments within each treatment (pooled error);
 ## otherwise the significant main effects are compared (T with the pooled error, Env with Rep within Env in an RCBD).
 ## Each environment is also analysed on its own, and the error variances of the environments are compared with
@@ -11,8 +13,11 @@
 ## The layout must be complete; an RCBD must also be balanced (each environment x block x treatment exactly once).
 
 star_combined <- function(data, response, treatment, env, block = NULL, design = c("RCBD", "CRD"),
-                          test = c("auto", "LSD", "HSD", "duncan", "SNK", "scheffe", "bonferroni"), alpha = 0.05) {
+                          test = c("auto", "LSD", "HSD", "duncan", "SNK", "scheffe", "bonferroni"), alpha = 0.05,
+                          env_effect = c("fixed", "random")) {
   design <- match.arg(design)
+  env_effect <- match.arg(env_effect)
+  random <- env_effect == "random"
   test <- match.arg(test)
   if (!is.data.frame(data)) stop("'data' must be a data frame.")
   if (length(treatment) != 1) stop("A combined analysis needs exactly one treatment factor.", call. = FALSE)
@@ -65,25 +70,39 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
   } else {
     rep_row <- err
   }
+  int_row <- anova[anova$Source == inter_name, ]
+  if (random) {
+    # random environments: E[MS(T)] contains the T x Env variance, so T is tested against MS(T x Env)
+    i_t <- match(treatment, anova$Source)
+    anova$F[i_t] <- anova$MS[i_t] / int_row$MS
+    anova$P[i_t] <- stats::pf(anova$F[i_t], anova$DF[i_t], int_row$DF, lower.tail = FALSE)
+  }
+  trt_err <- if (random) int_row else err
+  if (random && nlevels(d[[env]]) <= 3) {
+    data_notes <- c(data_notes, sprintf("With only %d environments the treatment is tested with %d error degrees of freedom (the %s x %s interaction), so the test has little power; random environments need more sites or years.",
+                                        nlevels(d[[env]]), int_row$DF, treatment, env))
+  }
   anova <- rbind(anova, data.frame(Source = "Total", DF = sum(anova$DF), SS = sum(anova$SS), MS = NA_real_,
                                    F = NA_real_, P = NA_real_, stringsAsFactors = FALSE))
 
   effects <- anova[match(c(treatment, env, inter_name), anova$Source), c("Source", "DF", "F", "P")]
   names(effects)[1] <- "Effect"
   effects$Significant <- !is.na(effects$P) & effects$P < alpha
-  den_ss <- c(err$SS, rep_row$SS, err$SS)
+  den_ss <- c(trt_err$SS, rep_row$SS, err$SS)
   ss <- anova$SS[match(effects$Effect, anova$Source)]
   effects$PartialEta2 <- ss / (ss + den_ss)
-  effects$ErrDF <- c(err$DF, rep_row$DF, err$DF)
+  effects$ErrDF <- c(trt_err$DF, rep_row$DF, err$DF)
   rownames(effects) <- NULL
 
   grand_mean <- mean(y)
   cv <- 100 * sqrt(err$MS) / grand_mean
   interaction_sig <- isTRUE(effects$Significant[3])
-  dfe <- setNames(c(err$DF, rep_row$DF), factors)
-  mse <- setNames(c(err$MS, rep_row$MS), factors)
+  dfe <- setNames(c(trt_err$DF, rep_row$DF), factors)
+  mse <- setNames(c(trt_err$MS, rep_row$MS), factors)
   mm <- .star_main_means(y, d, factors, test, dfe, mse, alpha, interaction_sig)
   means <- mm$means
+  # with random environments the treatment means over the environments are what is compared, interaction or not
+  if (random) means[[treatment]] <- .star_main_means(y, d, treatment, test, dfe, mse, alpha, FALSE)$means[[treatment]]
   tests_used <- mm$tests
   cells <- .star_cell_means(y, d, treatment, env)
   # simple effects use the pooled error for both factors, as STAR does
@@ -99,7 +118,8 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
   }, error = \(e) NULL)
 
   summary_text <- paste(
-    .star_aov_summary(anova, effects, means, factors, response, interaction_sig, tests_used, alpha, cv),
+    if (random) .star_combined_random_summary(anova, effects, means, treatment, env, response, interaction_sig, tests_used, alpha, cv)
+    else .star_aov_summary(anova, effects, means, factors, response, interaction_sig, tests_used, alpha, cv),
     .star_bartlett_text(bartlett, alpha)
   )
   apa <- .star_apa(effects, err, response)
@@ -112,11 +132,31 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
       alpha = alpha, design = paste0("Comb", design), response = response, treatment = treatment, factors = factors,
       env = env, block = block, p_treatment = effects$P[1], significant = effects$Significant[1],
       interaction_significant = interaction_sig, by_env = by_env, bartlett = bartlett,
-      error_terms = setNames(c("Error", if (design == "RCBD") rep_lab else "Error"), factors),
+      error_terms = setNames(c(if (random) inter_name else "Error", if (design == "RCBD") rep_lab else "Error"), factors),
+      env_effect = env_effect,
       summary = summary_text, apa = apa, data_notes = data_notes, diagnostics = diagnostics, data = d
     ),
     class = "star_aov"
   )
+}
+
+# summary when the environments are random: the treatment is judged over the environments (against T x Env), and a
+# significant interaction says how much its effect varies between them
+.star_combined_random_summary <- function(anova, effects, means, treatment, env, response, interaction_sig, tests_used, alpha, cv) {
+  stat <- \(nm) .star_stat(anova, nm)
+  inter <- paste(treatment, env, sep = ":")
+  c1 <- sprintf("%s is treated as random, so %s is tested against the %s x %s interaction.", env, treatment, treatment, env)
+  c2 <- if (effects$Significant[1]) {
+    sprintf("%s has a significant effect over the environments (%s); the highest mean is %s (%s test).", treatment, stat(treatment), .star_best(means[[treatment]]), tests_used[[treatment]])
+  } else {
+    sprintf("%s has no significant effect over the environments (%s).", treatment, stat(treatment))
+  }
+  c3 <- if (interaction_sig) {
+    sprintf("The %s x %s interaction is significant (%s): the treatment differences change from one environment to another; see the comparisons within each environment.", treatment, env, stat(inter))
+  } else {
+    sprintf("The %s x %s interaction is not significant (%s).", treatment, env, stat(inter))
+  }
+  paste(c1, c2, c3, sprintf("CV = %.1f%%.", cv))
 }
 
 # the analysis of each environment on its own: mean, CV, error mean square and the F test of the treatments

@@ -23,7 +23,14 @@ thai_summary_aov <- function(r) {
     out <- c(out, main_sentence(fs))
   } else {
     inter <- paste(fs, collapse = ":")
-    if (isTRUE(r$interaction_significant)) {
+    if (identical(r$env_effect, "random")) {
+      # random environments: the treatment is judged over the environments, against the interaction
+      out <- c(out, sprintf("ถือว่า %s เป็นอิทธิพลสุ่ม (random) จึงทดสอบ %s กับปฏิสัมพันธ์ %s × %s", r$env, r$treatment, r$treatment, r$env),
+               main_sentence(r$treatment),
+               if (isTRUE(r$interaction_significant)) sprintf("ปฏิสัมพันธ์ระหว่าง %s และ %s มีนัยสำคัญทางสถิติ (%s) แสดงว่าความแตกต่างของ %s เปลี่ยนไปตาม %s ดูการเปรียบเทียบภายในแต่ละ %s ประกอบ",
+                                                             r$treatment, r$env, th_f(r, inter), r$treatment, r$env, r$env)
+               else sprintf("ปฏิสัมพันธ์ระหว่าง %s และ %s ไม่มีนัยสำคัญทางสถิติ (%s)", r$treatment, r$env, th_f(r, inter)))
+    } else if (isTRUE(r$interaction_significant)) {
       out <- c(out, sprintf("ปฏิสัมพันธ์ระหว่าง %s และ %s มีนัยสำคัญทางสถิติ (%s) แสดงว่าผลของปัจจัยหนึ่งขึ้นอยู่กับระดับของอีกปัจจัยหนึ่ง จึงเปรียบเทียบค่าเฉลี่ยภายในแต่ละระดับ (simple effects) แทนค่าเฉลี่ยรวม",
                             fs[1], fs[2], th_f(r, inter)))
       cl <- r$cells[which.max(r$cells$Mean), ]
@@ -72,7 +79,7 @@ thai_summary_np <- function(np) {
   st <- sprintf("χ² = %.2f, df = %d, %s", np$statistic, np$df, th_p(np$p))
   how <- if (is.null(np$block)) "การทดสอบ Kruskal-Wallis" else sprintf("การทดสอบ Friedman (จัดอันดับภายในแต่ละ %s)", np$block)
   if (np$significant)
-    sprintf("%s พบว่า %s ของ %s แตกต่างกันอย่างมีนัยสำคัญทางสถิติ (%s) ค่ามัธยฐานสูงสุดคือ %s (%s) สิ่งทดลองที่มีอักษรเหมือนกันไม่แตกต่างกันทางสถิติ (เปรียบเทียบ%s ด้วยวิธี %s)",
+    sprintf("%s พบว่า %s ของ %s แตกต่างกันอย่างมีนัยสำคัญทางสถิติ (%s) ค่ามัธยฐานสูงสุดคือ %s (%s) กรรมวิธีที่มีอักษรเหมือนกันไม่แตกต่างกันทางสถิติ (เปรียบเทียบ%s ด้วยวิธี %s)",
             how, np$response, np$treatment, st, top$Treatment, fmt_n(top$Median), if (is.null(np$block)) "อันดับเฉลี่ย" else "ผลรวมอันดับ", np$posthoc_label)
   else sprintf("%s พบว่า %s ของ %s ไม่แตกต่างกันอย่างมีนัยสำคัญทางสถิติ (%s)", how, np$response, np$treatment, st)
 }
@@ -90,7 +97,7 @@ thai_summary_trimmed <- function(x) {
   m <- x$means; top <- m[which.max(m$TrimmedMean), ]
   st <- sprintf("F = %.2f, df = %d และ %.2f, %s", x$statistic, x$df1, x$df2, th_p(x$p))
   if (x$significant)
-    sprintf("การเปรียบเทียบค่าเฉลี่ยตัดปลาย 20%% (ไม่สมมติการแจกแจงปกติและความแปรปรวนเท่ากัน) พบว่า %s มีผลต่อ %s อย่างมีนัยสำคัญทางสถิติ (%s) ค่าเฉลี่ยตัดปลายสูงสุดคือ %s (%s) สิ่งทดลองที่มีอักษรเหมือนกันไม่แตกต่างกันทางสถิติ (Yuen's test ปรับค่า p แบบ Holm)",
+    sprintf("การเปรียบเทียบค่าเฉลี่ยตัดปลาย 20%% (ไม่สมมติการแจกแจงปกติและความแปรปรวนเท่ากัน) พบว่า %s มีผลต่อ %s อย่างมีนัยสำคัญทางสถิติ (%s) ค่าเฉลี่ยตัดปลายสูงสุดคือ %s (%s) กรรมวิธีที่มีอักษรเหมือนกันไม่แตกต่างกันทางสถิติ (Yuen's test ปรับค่า p แบบ Holm)",
             x$treatment, x$response, st, top$Treatment, fmt_n(top$TrimmedMean))
   else sprintf("การเปรียบเทียบค่าเฉลี่ยตัดปลาย 20%% (ไม่สมมติการแจกแจงปกติและความแปรปรวนเท่ากัน) พบว่า %s ไม่มีผลต่อ %s อย่างมีนัยสำคัญทางสถิติ (%s)", x$treatment, x$response, st)
 }

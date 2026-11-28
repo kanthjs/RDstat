@@ -1,7 +1,7 @@
 # Checks the app's analyses against independent software: other R packages, or base R fitted another way. The tests in
 # test_server.R compare with the original STAR program (R 2.15.1) and with the R code the app writes; this file covers
 # what those cannot: the tests this app computes itself (Games-Howell, Dunn, trimmed means) and the error strata of the
-# split plot. A reference package that is not installed is skipped with a note, so the file runs anywhere; CI installs
+# split plot, and the type II sums of squares of an unbalanced two-factor CRD (car). A reference package that is not installed is skipped with a note, so the file runs anywhere; CI installs
 # them. Run from anywhere: Rscript prototype/tests/test_reference.R
 here <- dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))))
 app_dir <- file.path(here, "..", "app")
@@ -78,6 +78,15 @@ sse <- function(v) { z <- miss; z$Yield[2] <- v; z$Rep <- factor(z$Rep); z$Nitro
 opt <- stats::optimize(sse, range(rc$Yield) + c(-1, 1) * diff(range(rc$Yield)))
 check(same(r$anova$SS[r$anova$Source == "Error"], opt$objective, tol = 1e-5) && r$anova$DF[r$anova$Source == "Error"] == (3 - 1) * (length(unique(rc$Nitrogen)) - 1) - 1,
       "RCBD missing plot: error SS is the minimum over the missing value (Yates), with one error df less")
+
+# ---- unbalanced two-factor CRD: type II sums of squares (car) ----
+tg <- ToothGrowth[-c(1, 2, 15, 33, 47), ]; tg$dose <- factor(tg$dose)
+r <- star_aov(tg, "len", c("supp", "dose"), design = "CRD")
+if (have("car")) {
+  ref <- car::Anova(stats::lm(len ~ supp * dose, tg), type = 2)
+  check(same(r$anova$SS[1:4], ref[["Sum Sq"]]) && same(r$anova$F[1:3], ref[["F value"]][1:3]) && same(r$anova$P[1:3], ref[["Pr(>F)"]][1:3]),
+        "Unbalanced CRD with two factors: SS, F and p equal car::Anova(type = 2)")
+}
 
 if (length(skipped)) cat("\nskipped (package not installed):", paste(unique(skipped), collapse = ", "), "\n")
 cat("\nAll reference checks passed.\n")

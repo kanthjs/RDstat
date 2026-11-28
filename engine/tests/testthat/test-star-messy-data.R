@@ -40,10 +40,19 @@ test_that("a single block and an unreplicated CRD stop with the real reason", {
   expect_error(star_aov(rcbd[rcbd$Rep == 1, ], "Yield", "Trt", design = "CRD"), "each treatment has a single plot")
 })
 
-test_that("an unbalanced two-factor CRD notes that its sums of squares are sequential", {
+test_that("an unbalanced two-factor CRD uses type II sums of squares, so the order of the factors does not matter", {
   d <- expand.grid(A = c("a1", "a2"), B = c("b1", "b2", "b3"), rep = 1:3)
   d$y <- c(10.2, 12.1, 11.3, 13.4, 12.2, 14.6, 10.8, 12.5, 11.1, 13.0, 12.9, 14.1, 10.1, 12.8, 11.7, 13.3, 12.4, 14.9)
-  note <- "sums of squares are sequential (type I): 'A' is tested first"
-  expect_false(any(grepl(note, fixed = TRUE, star_aov(d, "y", c("A", "B"), design = "CRD")$data_notes)))
-  expect_true(any(grepl(note, fixed = TRUE, star_aov(d[-1, ], "y", c("A", "B"), design = "CRD")$data_notes)))
+  note <- "main effects use type II sums of squares"
+  bal <- star_aov(d, "y", c("A", "B"), design = "CRD")
+  expect_false(any(grepl(note, fixed = TRUE, bal$data_notes)))
+  expect_equal(bal$anova$SS, summary(aov(y ~ A * B, d))[[1]][["Sum Sq"]][1:4] |> c(sum((d$y - mean(d$y))^2)))
+  u <- d[-c(1, 8), ]
+  ab <- star_aov(u, "y", c("A", "B"), design = "CRD"); ba <- star_aov(u, "y", c("B", "A"), design = "CRD")
+  expect_true(any(grepl(note, fixed = TRUE, ab$data_notes)))
+  expect_equal(ab$anova$P[1:2], rev(ba$anova$P[1:2]))
+  # SS(A | B), SS(B | A) from the model comparisons
+  full <- deviance(lm(y ~ A + B, u))
+  expect_equal(ab$anova$SS[1:2], c(deviance(lm(y ~ B, u)) - full, deviance(lm(y ~ A, u)) - full))
+  expect_equal(ab$anova$SS[5], sum((u$y - mean(u$y))^2))
 })

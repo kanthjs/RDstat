@@ -16,7 +16,7 @@ testServer(app, {
   # the R code offered on the ANOVA screen, run on its own, must give the same table, means, letters and simple effects
   aov_script_check <- function(label) {
     r <- ok(); e <- run_script(aov_script())
-    pv <- if (!is.null(r$by_env)) NULL else if (inherits(e$fit, "aovlist")) unlist(lapply(summary(e$fit), function(s) s[[1]][["Pr(>F)"]])) else summary(e$fit)[[1]][["Pr(>F)"]]
+    pv <- if (!is.null(r$by_env)) NULL else if (identical(r$ss_type, "II")) e$tab[["Pr(>F)"]] else if (inherits(e$fit, "aovlist")) unlist(lapply(summary(e$fit), function(s) s[[1]][["Pr(>F)"]])) else summary(e$fit)[[1]][["Pr(>F)"]]
     same_table <- if (is.null(r$by_env)) (isTRUE(all.equal(unname(pv[!is.na(pv)]), r$anova$P[!is.na(r$anova$P)])) && (if (!is.null(e$cv_a)) isTRUE(all.equal(c(e$cv_a, e$cv_b), c(r$cv_a, r$cv_b))) else isTRUE(all.equal(e$cv, r$cv)))) else {
       ai <- function(src) r$anova$P[r$anova$Source == src]; tr <- r$treatment
       p_env <- if (!is.null(e$p_env)) unname(e$p_env) else e$tab[["Pr(>F)"]][e$i_env]
@@ -322,6 +322,19 @@ tests <- c(auto = "HSD", LSD = "LSD", HSD = "HSD", duncan = "duncan")
   run(pw = "LSD")
   check(identical(ok()$anova$DF, c(2, 3, 6, 36, 47)), "Combined CRD: ANOVA df")
   aov_script_check("combined CRD over sites")
+  # random environments: the treatment is tested against T x Env, and compared with that mean square
+  run(env_effect = "random", pw = "LSD")
+  r <- ok(); a <- r$anova; i <- match(c("Variety", "Variety:Site"), a$Source)
+  check(identical(r$env_effect, "random") && isTRUE(all.equal(a$F[i[1]], a$MS[i[1]] / a$MS[i[2]])) && r$effects$ErrDF[1] == a$DF[i[2]],
+        "Combined CRD, random sites: the treatment is tested against Variety x Site")
+  check(isTRUE(all.equal(error_of(r, "Variety")$MS, a$MS[i[2]])) && any(grepl("little power", r$data_notes)) && grepl("treated as random", r$summary),
+        "Combined CRD, random sites: SED from the interaction, a note on few environments, and the summary says so")
+  aov_script_check("combined CRD over random sites")
+  session$setInputs(design = "CombRCBD", example = "comb_rcbd1", resp = "GrainYield", trt = "NitrogenRate", env = "Season", blk = "Rep")
+  run(pw = "LSD")
+  check(round(ok()$anova$F[3], 2) == 1.94 && !all(is.na(ok()$means$NitrogenRate$Group)), "Combined RCBD, random seasons: F of the treatment against the interaction, letters over seasons")
+  aov_script_check("combined RCBD over random seasons")
+  session$setInputs(env_effect = "fixed")
 
   # ---- Thai summary and Word report ----
   session$setInputs(design = "SplitRCBD", example = "split1", resp = "Yield", trt_main = "Nitrogen", trt_sub = "Variety", blk = "Rep"); run(pw = "auto")
@@ -556,6 +569,15 @@ Functions: stats::t.test", tt_txt) && grepl("Student (1908)", tt_txt, fixed = TR
   ns <- list(factors = "Variety", alpha = 0.05, interaction_significant = FALSE, effects = data.frame(Effect = "Variety", P = 0.2345, Significant = FALSE))
   note <- paste(as.character(no_letters_note(ns, "Variety")), collapse = "")
   check(grepl("not significant (p = 0.2345", note, fixed = TRUE) && grepl("protected test", note), "Letters: note for a non-significant F test gives the p value")
+
+  # ---- unbalanced CRD with two factors: type II sums of squares, and the R script gives the same table ----
+  fu <- file.path(tempdir(), "unbalanced.csv"); write.csv(ToothGrowth[-c(1, 2, 15, 33, 47), ], fu, row.names = FALSE)
+  session$setInputs(src = "up", design = "CRD", file = list(datapath = fu, name = "unbalanced.csv", size = file.size(fu), type = "text/csv"))
+  session$setInputs(resp = "len", trt = c("supp", "dose")); run(pw = "LSD")
+  check(identical(ok()$ss_type, "II") && any(grepl("type II sums of squares", ok()$data_notes)), "Unbalanced CRD 2 factors: type II sums of squares, with a note")
+  aov_script_check("unbalanced CRD, two factors, type II")
+  session$setInputs(src = "ex", design = "CRD", example = "crd2", resp = "len", trt = c("supp", "dose")); run(pw = "auto")
+  check(identical(ok()$ss_type, "I"), "Balanced CRD 2 factors: the usual sequential table")
 
   # ---- stale results are flagged with a Run again button ----
   session$setInputs(alpha = "0.01")

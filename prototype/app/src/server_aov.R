@@ -130,7 +130,11 @@
         selectInput("trt_sub", "Sub-plot factor", nm, selected = if (length(g$trt) > 1) g$trt[2] else nm[min(3, length(nm))]))
       else if (is_comb(input$design)) tagList(
         selectInput("trt", "Treatment factor (one)", nm, selected = g$trt[1]),
-        selectInput("env", "Environment: site, season or year", nm, selected = g$env))
+        selectInput("env", "Environment: site, season or year", nm, selected = g$env),
+        radioButtons("env_effect", "Environments are", c("Fixed: only these sites / years matter" = "fixed",
+                                                         "Random: a sample of the sites / years the results should hold for" = "random"),
+                     selected = isolate(input$env_effect) %||% "fixed"),
+        helpText("Random tests the treatment against the treatment x environment interaction (McIntosh 1983); it needs several environments to have power."))
       else selectizeInput("trt", "Treatment factor(s): one or two", nm, multiple = TRUE,
                      selected = if (is.null(s)) g$trt[1] else s$trt, options = list(maxItems = 2)),
       if (input$design == "CombRCBD") tagList(selectInput("blk", "Block / replication within each environment", nm, selected = g$blk),
@@ -186,14 +190,14 @@
            else if (is_split(input$design)) star_splitplot(td$data, td$resp, input$trt_main, input$trt_sub, blk, test = input$pw,
                                                       alpha = as.numeric(input$alpha), design = input$design)
            else if (is_comb(input$design)) star_combined(td$data, td$resp, input$trt, input$env, blk, design = sub("^Comb", "", input$design),
-                                                         test = input$pw, alpha = as.numeric(input$alpha))
+                                                         test = input$pw, alpha = as.numeric(input$alpha), env_effect = input$env_effect %||% "fixed")
            else star_aov(td$data, td$resp, input$trt, blk, design = input$design, test = input$pw,
                          alpha = as.numeric(input$alpha))
       if (tr != "none") { r$transform <- tr; r$original_response <- input$resp }
       r
     }, error = function(e) structure(list(message = conditionMessage(e)), class = "star_error"))
   }) |>
-    bindCache(dat(), input$design, input$resp, input$transform, input$trt, input$env, input$trt_main, input$trt_sub, input$blk, input$pw, input$alpha, cache = star_cache) |>
+    bindCache(dat(), input$design, input$resp, input$transform, input$trt, input$env, input$env_effect, input$trt_main, input$trt_sub, input$blk, input$pw, input$alpha, cache = star_cache) |>
     bindEvent(input$go_aov)
   ok <- reactive({ r <- res(); req(!inherits(r, "star_error")); r })
   # the untransformed data at the time Run was pressed: ranks are taken of the original values, so that the medians are
@@ -364,7 +368,7 @@
   used_data <- reactiveVal(NULL)
   # with a transformation the plotted observations must be on the transformed scale, like the means
   observeEvent(input$go_aov, used_data(tryCatch(transform_response(dat(), input$resp, input$transform)$data, error = function(e) dat())))
-  aov_sig <- reactive(list(input$design, input$src, input$example, input$file$name, to_long(), input$resp, input$transform, input$trt, input$env, input$trt_main, input$trt_sub,
+  aov_sig <- reactive(list(input$design, input$src, input$example, input$file$name, to_long(), input$resp, input$transform, input$trt, input$env, input$env_effect, input$trt_main, input$trt_sub,
                            input$blk, input$pw, input$alpha))
   aov_stale <- stale_flag("go_aov", aov_sig)
   output$aov_msg <- renderUI({
@@ -409,8 +413,12 @@
       result_card("Analysis of variance", html_table(tb$anova), copy = "cp_anova", copy_label = "Copy table",
                   if (is_rep(r$design)) p(class = "text-muted small mb-0", sprintf("Error(a) is the variation between plots (%s x %s) and tests %s; Error(b) is the variation within plots and tests %s and %s x %s. The p values in this table assume sphericity; the corrected ones are in the next card.",
                                                                                  r$block, r$main, r$main, r$sub, r$main, r$sub)),
-                  if (is_comb(r$design)) p(class = "text-muted small mb-0", sprintf("Environments are fixed effects, as in STAR: %s is tested against %s; the other effects against the pooled error.",
-                                                                                  r$env, if (identical(r$design, "CombRCBD")) paste(r$block, "within", r$env) else "the pooled error"))),
+                  if (is_comb(r$design)) p(class = "text-muted small mb-0",
+                    if (identical(r$env_effect, "random"))
+                      sprintf("Environments are random effects (McIntosh 1983): %s is tested against the %s x %s interaction, %s against %s; the other effects against the pooled error.",
+                              r$treatment, r$treatment, r$env, r$env, if (identical(r$design, "CombRCBD")) paste(r$block, "within", r$env) else "the pooled error")
+                    else sprintf("Environments are fixed effects, as in STAR: %s is tested against %s; the other effects against the pooled error.",
+                                 r$env, if (identical(r$design, "CombRCBD")) paste(r$block, "within", r$env) else "the pooled error"))),
       if (is_comb(r$design)) result_card(paste("Analysis of each", r$env), html_table(by_env_display(r)), bartlett_note(r)),
       if (is_rep(r$design)) result_card("Sphericity and corrected tests (within plots)", html_table(sphericity_display(r)), sphericity_note(r), copy = "cp_sph", copy_label = "Copy table"),
       result_card("Means (publication layout)", copy = "cp_means", copy_label = "Copy means tables",
