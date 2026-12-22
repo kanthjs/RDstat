@@ -1,12 +1,13 @@
 # RDstat web app (Shinylive)
 
-Three screens: analysis of variance (CRD, RCBD, split plot; mean comparison, plots, assumption checks), correlation (Pearson / Spearman / Kendall, heatmap and scatter plots) and linear regression (multiple, quadratic, cubic; diagnostics, prediction). Each has copy and Excel/plot download. It runs in the browser via webR; the analyses follow IRRI STAR (Gomez & Gomez, 1984) and use base R, agricolae, lmtest and mctest; STAR's own code runs only for the optional Classic STAR report tab.
+Four screens: two groups (t test, Wilcoxon, trimmed means), comparison of treatments (CRD, RCBD, split plot, combined over sites, repeated measures; mean comparison, one table for several traits, plots, assumption checks), correlation (Pearson / Spearman / Kendall, heatmap and scatter plots) and linear regression (multiple, quadratic, cubic; diagnostics, prediction). Each has copy and Excel/plot download. It runs in the browser via webR; the analyses follow IRRI STAR (Gomez & Gomez, 1984) and use base R, agricolae, lmtest and mctest; STAR's own code runs only for the optional Classic STAR report tab.
 
 Build and test:
 
 ```
 Rscript scripts/build_app.R                 # copies the app's analysis code (engine/R/star_*.R) into prototype/app/star
 Rscript prototype/tests/test_server.R       # headless test of the server logic on native R
+Rscript prototype/tests/test_multi_trait.R  # the "All traits" table against single analyses
 Rscript scripts/export_site.R prototype/site # Shinylive export, with the loading screen in prototype/loading_screen.html
 ```
 

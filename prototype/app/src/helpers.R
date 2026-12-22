@@ -95,8 +95,11 @@ means_display <- function(m, factor_name, show_groups, back = NULL) {
   out
 }
 
-# significance marks used in agronomy tables: ** p < 0.01, * p < 0.05, ns otherwise
-sig_mark <- function(p) ifelse(is.na(p), "", ifelse(p < 0.01, "**", ifelse(p < 0.05, "*", "ns")))
+# significance marks used in agronomy tables: ** p < 0.01, * p < the chosen level, ns otherwise, so that the mark always
+# agrees with the letters, which follow the chosen level
+sig_mark <- function(p, alpha = 0.05) ifelse(is.na(p), "", ifelse(p < pmin(0.01, alpha), "**", ifelse(p < alpha, "*", "ns")))
+# what the marks mean at the chosen level
+sig_mark_note <- function(alpha) if (alpha > 0.01) sprintf("** significant at p < 0.01, * at p < %s, ns not significant.", format(alpha)) else "** significant at p < 0.01, ns not significant."
 # the error term (row of the ANOVA table) that a factor is tested against: Error(a) / Error(b) in a split plot
 error_of <- function(r, f) {
   nm <- if (!is.null(r$error_terms)) r$error_terms[[f]]   # combined analysis: environments use Rep within Env
@@ -119,14 +122,14 @@ agronomy_display <- function(r, f, m_df) {
   cv_val <- if (is.null(r$cv_a)) sprintf("%.1f", r$cv) else sprintf("%.1f (a) / %.1f (b)", r$cv_a, r$cv_b)
   footer <- data.frame(
     c(paste0("F test (", f, ")"), "Grand mean", "CV (%)", "SE(m)", "SED", sprintf("LSD (%s)", r$alpha)),
-    c(if (nrow(eff) && !is.na(eff$F)) paste0(fmt_n(eff$F), sig_mark(eff$P)) else "-",
+    c(if (nrow(eff) && !is.na(eff$F)) paste0(fmt_n(eff$F), sig_mark(eff$P, r$alpha)) else "-",
       fmt_n(r$grand_mean), cv_val, fmt_n(pr[["sem"]]), fmt_n(pr[["sed"]]), fmt_n(pr[["lsd"]])),
     stringsAsFactors = FALSE)
   footer[names(m_df)[-(1:2)]] <- ""
   names(footer) <- names(m_df)
   rbind(m_df, footer)
 }
-agronomy_note <- function(r) paste0("** significant at p < 0.01, * at p < 0.05, ns not significant. SE(m), SED and LSD use the error mean square that tests each factor",
+agronomy_note <- function(r) paste0(sig_mark_note(r$alpha), " SE(m), SED and LSD use the error mean square that tests each factor",
                                     if (is_rep(r$design)) sprintf(" (Error(a) for %s, Error(b) for %s; those of %s assume sphericity)", r$main, r$sub, r$sub)
                                     else if (is_split(r$design)) " (Error(a) for the main plot, Error(b) for the sub plot)"
                                     else if (identical(r$design, "CombRCBD")) sprintf(" (the pooled error for %s, %s within %s for %s)", r$treatment, r$block, r$env, r$env) else "",
@@ -136,7 +139,7 @@ agronomy_note <- function(r) paste0("** significant at p < 0.01, * at p < 0.05, 
 by_env_display <- function(r) {
   z <- r$by_env
   data.frame(z[[1]], N = formatC(z$N, format = "d"), Mean = fmt_n(z$Mean), `CV (%)` = fmt_n(z$CV, 1), `Error MS` = fmt_n(z$ErrorMS, 4),
-             `Error DF` = formatC(z$ErrorDF, format = "d"), F = paste0(fmt_n(z$F), sig_mark(z$P)), `Pr(>F)` = fmt_p(z$P),
+             `Error DF` = formatC(z$ErrorDF, format = "d"), F = paste0(fmt_n(z$F), sig_mark(z$P, r$alpha)), `Pr(>F)` = fmt_p(z$P),
              check.names = FALSE, stringsAsFactors = FALSE) |> setNames(c(r$env, "N", "Mean", "CV (%)", "Error MS", "Error DF", paste("F", r$treatment), "Pr(>F)"))
 }
 bartlett_note <- function(r) {
@@ -345,7 +348,7 @@ sphericity_display <- function(r) {
   out <- data.frame(Effect = sub(":", " x ", z$Effect), F = fmt_n(z$F), DF = sprintf("%d, %d", as.integer(z$DF1), as.integer(z$DF2)),
                     `p (sphericity assumed)` = fmt_p(z$P), `p (Greenhouse-Geisser)` = fmt_p(z$P_GG), `p (Huynh-Feldt)` = fmt_p(z$P_HF),
                     check.names = FALSE, stringsAsFactors = FALSE)
-  out$`p used` <- paste0(fmt_p(z$P_used), sig_mark(z$P_used))
+  out$`p used` <- paste0(fmt_p(z$P_used), sig_mark(z$P_used, r$alpha))
   out
 }
 sphericity_note <- function(r) {
