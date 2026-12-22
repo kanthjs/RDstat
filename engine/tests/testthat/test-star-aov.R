@@ -114,13 +114,23 @@ test_that("the direct aov() fit gives the same table as STAR's own AOVTest", {
   layouts <- list(
     list(rcbd, "Yield", "Nitrogen", "Rep", "RCBD"),
     list(GomezSplitRCBD, "Yield", c("Nitrogen", "Variety"), "Rep", "RCBD"),
-    list(tg[-c(1, 5, 22, 40), ], "len", c("supp", "dose"), NULL, "CRD"),     # unbalanced CRD
     list(warpbreaks, "breaks", c("wool", "tension"), NULL, "CRD")
   )
   for (a in layouts) {
     r <- star_aov(a[[1]], a[[2]], a[[3]], a[[4]], design = a[[5]])
     expect_equal(native_table(r), legacy_table(a[[1]], a[[2]], a[[3]], a[[4]], a[[5]]), tolerance = 1e-10)
   }
+
+  # unbalanced two-factor CRD: STAR gives sequential (type I) sums of squares, star_aov() type II ones. A factor's
+  # type II row is its sequential row when it is entered last, so each main effect is compared with STAR's table for that
+  # order. The interaction, error and total rows do not depend on the order.
+  d <- tg[-c(1, 5, 22, 40), ]
+  r <- star_aov(d, "len", c("supp", "dose"), design = "CRD")
+  dose_last <- legacy_table(d, "len", c("supp", "dose"), NULL, "CRD")
+  supp_last <- legacy_table(d, "len", c("dose", "supp"), NULL, "CRD")
+  expect_equal(r$ss_type, "II")
+  expect_equal(native_table(r), rbind(supp_last[2, ], dose_last[2:5, ]), tolerance = 1e-10)
+  expect_false(isTRUE(all.equal(native_table(r)[1, ], dose_last[1, ]))) # the two types differ for these data
 })
 
 test_that("CRD: rows with a missing response are left out; column names may contain spaces", {
