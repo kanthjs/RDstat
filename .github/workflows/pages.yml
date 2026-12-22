@@ -30,7 +30,9 @@ jobs:
         env:
           STAR_APP_VERSION: 0.1.${{ github.run_number }}
       - name: Test the app (deploy stops if a test fails)
-        run: Rscript prototype/tests/test_server.R
+        run: |
+          Rscript prototype/tests/test_server.R
+          Rscript prototype/tests/test_multi_trait.R
       - name: Export Shinylive site
         run: Rscript scripts/export_site.R _site
       - uses: actions/upload-pages-artifact@v3

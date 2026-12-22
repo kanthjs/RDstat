@@ -175,6 +175,11 @@
     else split_layout_check(d, input$design, input$trt_main, input$trt_sub, input$blk)
   })
 
+  # the choices an analysis is run with, apart from the data and the response (see fit_design)
+  aov_settings <- reactive(list(
+    design = input$design, transform = input$transform %||% "none", trt = input$trt, trt_main = input$trt_main, trt_sub = input$trt_sub,
+    env = input$env, env_effect = input$env_effect %||% "fixed", test = input$pw, alpha = as.numeric(input$alpha),
+    blk = if (needs_block(input$design)) input$blk))
   # Runs on "Run ANOVA" only. Results are cached by data and settings, so going back to an earlier choice
   # (e.g. LSD -> Tukey -> LSD) reuses the earlier result instead of analysing again.
   res <- reactive({
@@ -182,23 +187,13 @@
     blk <- if (needs_block(input$design)) { req(input$blk); input$blk } else NULL
     if (is_split(input$design)) req(input$trt_main, input$trt_sub) else req(input$trt)
     if (is_comb(input$design)) req(input$env)
-    tr <- input$transform %||% "none"
-    tryCatch({
-      td <- transform_response(dat(), input$resp, tr)
-      r <- if (is_rep(input$design)) star_repeated(td$data, td$resp, input$trt_main, input$trt_sub, blk, test = input$pw,
-                                                    alpha = as.numeric(input$alpha), design = input$design)
-           else if (is_split(input$design)) star_splitplot(td$data, td$resp, input$trt_main, input$trt_sub, blk, test = input$pw,
-                                                      alpha = as.numeric(input$alpha), design = input$design)
-           else if (is_comb(input$design)) star_combined(td$data, td$resp, input$trt, input$env, blk, design = sub("^Comb", "", input$design),
-                                                         test = input$pw, alpha = as.numeric(input$alpha), env_effect = input$env_effect %||% "fixed")
-           else star_aov(td$data, td$resp, input$trt, blk, design = input$design, test = input$pw,
-                         alpha = as.numeric(input$alpha))
-      if (tr != "none") { r$transform <- tr; r$original_response <- input$resp }
-      r
-    }, error = function(e) structure(list(message = conditionMessage(e)), class = "star_error"))
+    fit_design(dat(), input$resp, aov_settings())
   }) |>
     bindCache(dat(), input$design, input$resp, input$transform, input$trt, input$env, input$env_effect, input$trt_main, input$trt_sub, input$blk, input$pw, input$alpha, cache = star_cache) |>
     bindEvent(input$go_aov)
+  # the settings at the time Run was pressed, for the "All traits" tab, which repeats the analysis for other responses
+  run_settings <- reactiveVal(NULL)
+  observeEvent(input$go_aov, run_settings(aov_settings()), priority = 10)
   ok <- reactive({ r <- res(); req(!inherits(r, "star_error")); r })
   # the untransformed data at the time Run was pressed: ranks are taken of the original values, so that the medians are
   # in the original unit; priority so that they are stored before the results are drawn
@@ -382,7 +377,7 @@
     r <- ok(); fs <- r$factors
     out <- list(anova = anova_display(r$anova), means = list(), letters = list(), cells = NULL, simple = list(), agronomy = list())
     for (f in fs) {
-      show <- isTRUE(r$effects$Significant[r$effects$Effect == f]) && !r$interaction_significant
+      show <- letters_shown(r, f)
       out$letters[[f]] <- show
       m_df <- means_display(r$means[[f]], f, show, back = if (!is.null(r$transform)) transforms[[r$transform]]$back)
       out$means[[f]] <- m_df

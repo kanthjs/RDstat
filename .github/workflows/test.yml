@@ -32,5 +32,7 @@ jobs:
         run: Rscript scripts/build_app.R
       - name: Test the app
         run: Rscript prototype/tests/test_server.R
+      - name: Test the table of several traits
+        run: Rscript prototype/tests/test_multi_trait.R
       - name: Compare with reference software
         run: Rscript prototype/tests/test_reference.R
