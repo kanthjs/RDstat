@@ -10,6 +10,7 @@ compiler::enableJIT(0)
 if (FALSE) {
   readxl::read_excel
   agricolae::LSD.test
+  AlgDesign::optBlock  # imported by webR's agricolae 1.3-7; CRAN's 1.3-8 no longer lists it, so Shinylive misses it
   lmtest::bptest
   mctest::imcdiag
   ragg::agg_png  # PNG plots drawn in R; webR's own png() draws on the browser canvas, which Brave blocks
