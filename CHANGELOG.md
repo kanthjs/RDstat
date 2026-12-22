@@ -3,6 +3,7 @@
 Changes to the RDstat web app that can affect results are marked **(results)**. The version is shown in the app's About tab and in every downloaded file.
 
 ## 0.1.0 (unreleased)
+- Compare treatments no longer stops with "there is no package called ‘AlgDesign’" on the web version: the package, which the web build of agricolae needs, is bundled with the app again.
 - Column names with spaces, brackets or Thai letters (e.g. `Yield (kg/ha)`, `ผลผลิต`) no longer stop the analysis of variance with "undefined columns selected".
 - Values with a Thai unit (`10.1 กก.`) are read as numbers.
 - The note "text values were read as numbers" appears only for values R would not read itself (decimal commas, units), not for plain numbers such as `12.0`.
