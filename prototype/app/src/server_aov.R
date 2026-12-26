@@ -93,7 +93,7 @@
     req(input$file)
     # every column is read as text so that the engine can check and convert it (decimal commas, units, "n/a", ...)
     tryCatch(star_read_table(input$file$datapath, input$file$name),
-             error = function(e) { showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); req(FALSE) })
+             error = function(e) { showNotification(msg_ui(paste("Could not read the file:", conditionMessage(e))), type = "error", duration = 30); req(FALSE) })
   })
   # a wide-format upload (one column per replication) is analysed only after the user agrees to convert it to long format
   to_long <- reactiveVal(FALSE)
@@ -140,10 +140,10 @@
       if (input$design == "CombRCBD") tagList(selectInput("blk", "Block / replication within each environment", nm, selected = g$blk),
                                               helpText("Blocks are numbered within each environment (block 1 at one site is not block 1 at another); the analysis nests them in the environment.")),
       if (input$design == "SplitCRD") tagList(selectInput("blk", "Replication: main-plot number within each main-plot level", nm, selected = g$blk),
-                                              helpText("1, 2, 3, ... for the main plots of each level of the main-plot factor. Not a block: in CRD the main plots are not grouped.")),
+                                              helpText("1, 2, 3, ... for the main plots of each level of the main-plot factor, or one number for every main plot of the trial. Not a block: in CRD the main plots are not grouped.")),
       if (input$design == "RCBD") selectInput("blk", "Block / replication", nm, selected = g$blk),
       if (input$design == "RepCRD") tagList(selectInput("blk", "Plot: plot (pot) number within each treatment", nm, selected = g$blk),
-                                            helpText("1, 2, 3, ... for the plots of each treatment; together with the treatment it says which plot each measurement is from.")),
+                                            helpText("1, 2, 3, ... for the plots of each treatment, or one number for every plot of the trial; it says which plot each measurement is from.")),
       if (input$design == "RepRCBD") tagList(selectInput("blk", "Block: group of plots holding every treatment", nm, selected = g$blk),
                                              helpText("The block (replication) each plot is in. Each block x treatment is one plot, measured at every time.")),
       if (is_rep(input$design)) tagList(uiOutput("split_check"),
@@ -363,12 +363,12 @@
   used_data <- reactiveVal(NULL)
   # with a transformation the plotted observations must be on the transformed scale, like the means
   observeEvent(input$go_aov, used_data(tryCatch(transform_response(dat(), input$resp, input$transform)$data, error = function(e) dat())))
-  aov_sig <- reactive(list(input$design, input$src, input$example, input$file$name, to_long(), input$resp, input$transform, input$trt, input$env, input$env_effect, input$trt_main, input$trt_sub,
+  aov_sig <- reactive(list(input$design, input$src, input$example, input$file$name, input$file$datapath, to_long(), input$resp, input$transform, input$trt, input$env, input$env_effect, input$trt_main, input$trt_sub,
                            input$blk, input$pw, input$alpha))
   aov_stale <- stale_flag("go_aov", aov_sig)
   output$aov_msg <- renderUI({
     if (!isTRUE(input$go_aov > 0)) return(run_hint("Run analysis"))
-    r <- res()
+    r <- run_result(res()); if (inherits(r, "run_missing")) return(missing_note(r))
     tagList(if (aov_stale()) stale_note("go_aov"), if (inherits(r, "star_error")) error_box(r$message))
   })
 
@@ -476,7 +476,7 @@
   # plots get no recommendation on the Results tab, so their cards do not point to one.
   diag_block <- function(dg, passed, messages, lights = NULL, row_note = "Row = row number in your data.") tagList(
     diag_summary_cards(dg, lights, advice = !is_split(ok()$design)),
-    div(class = if (passed) "alert alert-success" else "alert alert-warning", tags$ul(lapply(messages, tags$li))),
+    div(class = if (passed) "alert alert-success" else "alert alert-warning", tags$ul(lapply(messages, function(m) tags$li(msg_ui(m))))),
     if (nrow(dg$outliers)) {
       o <- dg$outliers
       o[] <- lapply(o, function(v) if (is.numeric(v)) fmt_n(v, 3) else as.character(v))
@@ -507,7 +507,7 @@
       hr(),
       h4(if (is_rep(r$design)) sprintf("Between plots: %s (Error(a))", r$main) else sprintf("Main plots: %s (Error(a))", r$main)),
       p(class = "text-muted", sprintf(if (is_rep(r$design)) "Each point is the mean of one plot (%s x %s) over the times (%s)." else "Each point is the mean of one main plot (%s x %s) over the levels of %s.", r$block, r$main, r$sub)),
-      if (is.null(mp)) div(class = "alert alert-info", tags$ul(lapply(dg$messages_main, tags$li)))
+      if (is.null(mp)) div(class = "alert alert-info", tags$ul(lapply(dg$messages_main, function(m) tags$li(msg_ui(m)))))
       else tagList(
         diag_block(mp, mp$ok, dg$messages_main, row_note = sprintf("Row = main plot (%s / %s).", r$block, r$main)),
         plotOutput("diag_plot_main", height = "440px")))

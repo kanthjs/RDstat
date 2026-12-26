@@ -114,6 +114,7 @@ test_that("the direct aov() fit gives the same table as STAR's own AOVTest", {
   layouts <- list(
     list(rcbd, "Yield", "Nitrogen", "Rep", "RCBD"),
     list(GomezSplitRCBD, "Yield", c("Nitrogen", "Variety"), "Rep", "RCBD"),
+    list(tg[-c(1, 5, 22, 40), ], "len", "supp", NULL, "CRD"),     # unbalanced CRD with one factor; two factors are compared below
     list(warpbreaks, "breaks", c("wool", "tension"), NULL, "CRD")
   )
   for (a in layouts) {

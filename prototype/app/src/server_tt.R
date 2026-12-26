@@ -2,6 +2,11 @@
   tt_dat <- use_data("tt", tt_setup)
   output$tt_data_ui <- renderUI(data_preview_ui(tt_dat()))
   observeEvent(input$tt_example, { s <- tt_setup[[input$tt_example]]; if (!is.null(s) && input$tt_src == "ex") updateRadioButtons(session, "tt_type", selected = s$type) })
+  # another kind of comparison brings an example made for it, not the columns of the old one paired without meaning
+  observeEvent(input$tt_type, {
+    s <- example_of("tt", tt_setup)
+    if (!is.null(s) && !identical(s$type, input$tt_type)) updateSelectInput(session, "tt_example", selected = Filter(function(k) tt_setup[[k]]$type == input$tt_type, names(tt_setup))[1])
+  }, ignoreInit = TRUE)
   output$tt_pickers <- renderUI({
     d <- tt_dat(); nm <- names(d); num <- numeric_cols(d); s <- example_of("tt", tt_setup)
     if (!is.null(s) && !identical(s$type, input$tt_type)) s <- NULL   # the example is for another kind of test
@@ -23,7 +28,7 @@
   output$tt_level_picker <- renderUI({
     req(input$tt_group, input$tt_group %in% names(tt_dat()))
     g <- tt_dat()[[input$tt_group]]
-    lv <- star_level_order(unique(star_squash_space(as.character(g[!star_is_blank(g)]))))
+    lv <- star_level_order(unique(star_clean_label(g[!star_is_blank(g)])))
     s <- example_of("tt", tt_setup)
     sel <- if (!is.null(s) && identical(s$group, input$tt_group) && !is.null(s$levels)) s$levels else head(lv, 2)
     tagList(selectizeInput("tt_levels", "Groups to compare (first, second)", lv, selected = sel, multiple = TRUE, options = list(maxItems = 2)),
@@ -49,7 +54,7 @@
       error = function(e) if (inherits(e, "shiny.silent.error") || inherits(e, "validation")) stop(e) else as_error(e))
   }) |> bindEvent(input$go_tt)
   tt_ok <- reactive({ r <- tt_res(); req(!inherits(r, "star_error")); r })
-  tt_stale <- stale_flag("go_tt", reactive(list(input$tt_src, input$tt_example, input$tt_file$name, input$tt_type, input$tt_resp, input$tt_group,
+  tt_stale <- stale_flag("go_tt", reactive(list(input$tt_src, input$tt_example, input$tt_file$name, input$tt_file$datapath, input$tt_type, input$tt_resp, input$tt_group,
                                                 input$tt_levels, input$tt_x, input$tt_y, input$tt_mu, input$tt_alt, input$tt_var, input$tt_alpha)))
   # the test shown follows the Test buttons at once (both tests are computed on every run)
   tt_rank <- reactive(identical(input$tt_method, "wilcox"))
@@ -107,7 +112,7 @@
   }
   output$tt_msg <- renderUI({
     if (!isTRUE(input$go_tt > 0)) return(run_hint("Run test"))
-    r <- tt_res()
+    r <- run_result(tt_res()); if (inherits(r, "run_missing")) return(missing_note(r))
     tagList(if (tt_stale()) stale_note("go_tt"), if (inherits(r, "star_error")) error_box(r$message))
   })
   tt_tables <- reactive({ r <- tt_ok(); list(desc = tt_desc_display(r), test = tt_test_display(r), normal = tt_normal_display(r), nonpar = tt_nonpar_display(r)) })

@@ -10,3 +10,4 @@ prototype/app/VERSION
 Rplots.pdf
 prototype/tests/fuzz_data/
 prototype/tests/fuzz_report.txt
+prototype/tests/fuzz_thai_report*.txt

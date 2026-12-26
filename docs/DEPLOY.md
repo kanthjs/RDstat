@@ -9,6 +9,9 @@ On a computer with R 4.5 and the packages `shiny`, `shinylive`, `ggplot2`, `writ
 ```
 Rscript scripts/build_app.R
 Rscript prototype/tests/test_server.R        # all lines must say "ok"
+Rscript prototype/tests/test_multi_trait.R   # the All traits table equals each trait on its own
+Rscript prototype/tests/test_server_messy.R  # messy files, unequal replication, random environments
+Rscript scripts/guide_results.R --check      # the results in USER_GUIDE_TH.md are those of the app
 Rscript scripts/export_site.R site
 ```
 

@@ -42,7 +42,9 @@ star_regression <- function(data, response, predictors, degree = 1, alpha = 0.05
     stop("The predictors are perfectly collinear (", paste(names(stats::coef(fit))[is.na(stats::coef(fit))], collapse = ", "),
          " add no information); remove one of them.", call. = FALSE)
   }
-  sm <- summary(fit)
+  perfect <- stats::deviance(fit) <= 1e-12 * sum((mf[[response]] - mean(mf[[response]]))^2)
+  if (perfect) notes <- c(notes, "The model fits the data perfectly, so the tests mean nothing; check that no predictor was computed from the response (or is the response in another unit).")
+  sm <- if (perfect) suppressWarnings(summary(fit)) else summary(fit)
   y <- mf[[response]]
   df_m <- length(terms_x)
   df_e <- stats::df.residual(fit)
