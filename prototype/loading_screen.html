@@ -175,14 +175,15 @@
     window.addEventListener("error", function (e) {
       if (!stopped && /ServiceWorker controller was not found/.test(e.message || "")) blocked(true, true);
     });
+    // a worker that arrives late: take the notice away, or start again if Shinylive has already stopped without it
+    if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (stopped) location.reload(); else blocked(false, false);
+    });
     setTimeout(function () {
+      if (stopped) return;
       if (!("serviceWorker" in navigator)) return blocked(true, true);
-      if (navigator.serviceWorker.controller) return;
-      navigator.serviceWorker.getRegistration().catch(function () {}).then(function (reg) {
-        if (reg || stopped) return;
-        blocked(true, false);
-        navigator.serviceWorker.addEventListener("controllerchange", function () { if (!stopped) blocked(false, false); });
-      });
+      // registered or not, a worker that does not control this page is of no use to Shinylive
+      if (!navigator.serviceWorker.controller) blocked(true, false);
     }, 15000);
 
     var timer = setInterval(function () {
