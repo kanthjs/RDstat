@@ -9,6 +9,18 @@
 ## are compared (A with Error(a), B with Error(b)). The design must be complete and balanced (one observation per
 ## block (replication) x main x sub combination).
 
+# In CRD the plots may be numbered through the whole trial (pots 1 to 15) instead of from 1 within each level of the
+# treatment. When every number belongs to one level only, the plots are identified just as well: number them within it.
+.star_plots_within <- function(d, block, main) {
+  b <- as.character(d[[block]]); m <- as.character(d[[main]])
+  u <- unique(data.frame(b = b, m = m, stringsAsFactors = FALSE)); u <- u[!is.na(u$b) & !is.na(u$m), ]
+  if (length(unique(u$m)) < 2 || anyDuplicated(u$b)) return(d)
+  u$k <- stats::ave(seq_len(nrow(u)), u$m, FUN = seq_along)
+  d[[block]] <- factor(u$k[match(b, u$b)])
+  attr(d, "renumbered") <- sprintf("The numbers in '%s' run through the whole trial, so they were counted from 1 within each %s; the results are the same.", block, main)
+  d
+}
+
 star_splitplot <- function(data, response, main, sub, block,
                            test = c("auto", "LSD", "HSD", "duncan", "SNK", "scheffe", "bonferroni"), alpha = 0.05,
                            design = c("SplitRCBD", "SplitCRD"), within_p = NULL) {
@@ -28,8 +40,12 @@ star_splitplot <- function(data, response, main, sub, block,
   factors <- c(main, sub)
   d <- star_prepare_data(data, response, factors, block)
   data_notes <- attr(d, "notes")
+  if (crd) {
+    d <- .star_plots_within(d, block, main)
+    data_notes <- c(data_notes, attr(d, "renumbered"))
+  }
   if (any(is.na(d[[response]]))) {
-    stop("The response has ", sum(is.na(d[[response]])), " missing value(s); the split-plot analysis needs a complete, balanced layout. Remove or fill them in and try again.", call. = FALSE)
+    stop("The response has ", sum(is.na(d[[response]])), " missing value(s) (", .star_missing_where(data[[response]]), "); the split-plot analysis needs a complete, balanced layout. Remove or fill them in and try again.", call. = FALSE)
   }
   cnt <- table(d[[block]], d[[main]], d[[sub]])
   if (any(cnt != 1)) {
@@ -63,6 +79,7 @@ star_splitplot <- function(data, response, main, sub, block,
   rownames(anova) <- NULL
   err_a <- a_tab[nrow(a_tab), ]
   err_b <- b_tab[3, ]
+  .star_check_error(min(err_a$SS, err_b$SS), d[[response]])
 
   effects <- anova[match(c(main, sub, inter_name), anova$Source), c("Source", "DF", "F", "P")]
   names(effects)[1] <- "Effect"

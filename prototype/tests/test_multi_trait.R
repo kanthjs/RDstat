@@ -71,10 +71,20 @@ testServer(app, {
   two("example_comb_rcbd.csv", "CombRCBD", "GrainYield", "Combined", trt = "NitrogenRate", env = "Season", blk = "Rep", env_effect = "fixed")
   two("example_rep_crd.csv", "RepCRD", "Height", "Repeated measures", trt_main = "Fertilizer", trt_sub = "Day", blk = "Pot")
 
+  # ---- unequal replication: adjusted means, and letters from the p value of each pair ----
+  two_unbalanced <- function(file, drop, design, y, label, ...) {
+    d <- add_traits(read.csv(file), y, 3)[-drop, ]; upload(d); session$setInputs(design = design, ...); run(resp = y)
+    mt <- same_as_single(c(y, "น้ำหนัก (g)"), label)
+    check(isTRUE(ok()$adjusted) && y %in% mt$adjusted && grepl("are adjusted (least-squares means)", multi_trait_note(mt, run_settings()), fixed = TRUE), paste0(label, ": the note says the means are adjusted"))
+  }
+  two_unbalanced("example_crd2.csv", c(1:6, 25, 41:43), "CRD", "len", "Unbalanced CRD, two factors", trt = c("supp", "dose"))
+  for (e in c("fixed", "random")) two_unbalanced("example_comb_crd.csv", c(1, 2, 7, 20, 33), "CombCRD", "Tillers", paste("Unbalanced combined CRD,", e), trt = "Variety", env = "Site", env_effect = e)
+
   # ---- a trait with a missing plot, one that is constant and one with too many missing values ----
   d <- read.csv("example_rcbd_traits.csv"); d$PHT[3] <- NA; d$Constant <- 5; d$Gaps <- d$PAN; d$Gaps[1:6] <- NA
   upload(d); session$setInputs(design = "RCBD", trt = "TRT", blk = "REP"); run(resp = "YLD")
-  same_as_single(c("YLD", "PHT"), "Missing plot")
+  mt <- same_as_single(c("YLD", "PHT"), "Missing plot")
+  check(identical(mt$adjusted, "PHT"), "Missing plot: only the trait with the gap has adjusted means")
   session$setInputs(mt_traits = c("YLD", "PHT", "Constant", "Gaps")); mt <- mt_tables(); ui <- html(output$mt_results)
   check(identical(mt$traits, c("YLD", "PHT")) && identical(names(mt$errors), c("Constant", "Gaps")) && grepl("constant", mt$errors[["Constant"]]) && grepl("missing", mt$errors[["Gaps"]]) &&
         grepl("Constant", ui) && grepl("Means of TRT", ui) && "PHT" %in% names(mt$notes), "Traits that cannot be analysed are named with the reason; the others are kept")

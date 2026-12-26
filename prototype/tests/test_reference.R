@@ -1,7 +1,7 @@
 # Checks the app's analyses against independent software: other R packages, or base R fitted another way. The tests in
 # test_server.R compare with the original STAR program (R 2.15.1) and with the R code the app writes; this file covers
 # what those cannot: the tests this app computes itself (Games-Howell, Dunn, trimmed means) and the error strata of the
-# split plot, and the type II sums of squares of an unbalanced two-factor CRD (car). A reference package that is not installed is skipped with a note, so the file runs anywhere; CI installs
+# split plot, and unequal numbers of plots: type II sums of squares (car), adjusted means and letters (emmeans). A reference package that is not installed is skipped with a note, so the file runs anywhere; CI installs
 # them. Run from anywhere: Rscript prototype/tests/test_reference.R
 here <- dirname(normalizePath(sub("--file=", "", grep("--file=", commandArgs(FALSE), value = TRUE))))
 app_dir <- file.path(here, "..", "app")
@@ -87,6 +87,73 @@ if (have("car")) {
   check(same(r$anova$SS[1:4], ref[["Sum Sq"]]) && same(r$anova$F[1:3], ref[["F value"]][1:3]) && same(r$anova$P[1:3], ref[["Pr(>F)"]][1:3]),
         "Unbalanced CRD with two factors: SS, F and p equal car::Anova(type = 2)")
 }
+
+# ---- unequal numbers of plots: adjusted means and p values of the pairs (emmeans), type II over environments (car) ----
+# The letters must say what the p values say: two means share a letter exactly when p >= alpha.
+agree <- function(m, p) { # m: means table with Group; p: matrix of p values named by treatment
+  g <- strsplit(m$Group, ""); names(g) <- m$Treatment
+  all(vapply(utils::combn(m$Treatment, 2, simplify = FALSE), function(ab) (length(intersect(g[[ab[1]]], g[[ab[2]]])) > 0) == (p[ab[1], ab[2]] >= 0.05), NA))
+}
+emm_p <- function(em, adjust) { x <- as.data.frame(pairs(em, adjust = adjust)); lv <- as.character(as.data.frame(em)[[1]])
+  p <- matrix(1, length(lv), length(lv), dimnames = list(lv, lv)); ij <- utils::combn(length(lv), 2)
+  p[t(ij)] <- x$p.value; p[t(ij)[, 2:1]] <- x$p.value; p }
+if (have("emmeans") && have("car")) {
+  set.seed(2026); bad <- c(one = 0, two = 0, rcbd = 0, comb = 0); lettered <- bad
+  note <- function(k, r, f, em, adjust, adjusted = TRUE) {
+    m <- r$means[[f]]; e <- as.data.frame(em); i <- match(m$Treatment, as.character(e[[1]]))
+    if (!same(m$Mean, e$emmean[i]) || (adjusted && !same(m$SE, e$SE[i]))) bad[[k]] <<- bad[[k]] + 1
+    if (!anyNA(m$Group)) { lettered[[k]] <<- lettered[[k]] + 1; if (!agree(m, emm_p(em, adjust))) bad[[k]] <<- bad[[k]] + 1 }
+  }
+  for (i in 1:12) for (tst in c("LSD", "HSD")) {
+    adj <- if (tst == "LSD") "none" else "tukey"
+    d <- data.frame(T = factor(rep(LETTERS[1:5], sample(2:9, 5, TRUE)))); d$y <- rnorm(5, 0, 1.6)[d$T] + rnorm(nrow(d), 10)
+    r <- star_aov(d, "y", "T", design = "CRD", test = tst); note("one", r, "T", emmeans::emmeans(lm(y ~ T, d), "T"), adj, FALSE)
+    d <- expand.grid(A = factor(1:3), B = factor(1:4), k = 1:4); d <- d[-sample(24:48, 9), ]; d$y <- rnorm(3, 0, 1.5)[d$A] + rnorm(4, 0, 1.5)[d$B] + rnorm(nrow(d), 10)
+    r <- star_aov(d, "y", c("A", "B"), design = "CRD", test = tst); full <- lm(y ~ A * B, d); add <- lm(y ~ A + B, d)
+    # the error of the full model, as in the table: emmeans gets its sigma and df
+    use <- function(f) { g <- emmeans::ref_grid(add); g@V <- g@V * sigma(full)^2 / sigma(add)^2; df <- df.residual(full); g@dffun <- function(k, dfargs) dfargs$df; g@dfargs <- list(df = df); emmeans::emmeans(g, f) }
+    for (f in c("A", "B")) note("two", r, f, use(f), adj)
+    r <- star_combined(d, "y", "A", "B", design = "CRD", test = tst); ref <- car::Anova(full, type = 2)
+    if (!same(sort(r$anova$F[1:2]), sort(ref[["F value"]][1:2]))) bad[["comb"]] <- bad[["comb"]] + 1
+    for (f in c("A", "B")) note("comb", r, f, use(f), adj)
+    d <- expand.grid(T = factor(1:6), R = factor(1:4)); d$y <- rnorm(6, 0, 1.6)[d$T] + rnorm(4, 0, 2)[d$R] + rnorm(24, 10); d$y[sample(24, 2)] <- NA
+    r <- star_aov(d, "y", "T", "R", design = "RCBD", test = tst); note("rcbd", r, "T", emmeans::emmeans(lm(y ~ T + R, d), "T"), adj)
+  }
+  check(all(lettered >= 5), "Unequal plots: enough data sets with letters to compare")
+  check(bad[["one"]] == 0, "Unequal replication, CRD: letters agree with the p values of emmeans (LSD, Tukey-Kramer)")
+  check(bad[["two"]] == 0, "Unbalanced two-factor CRD: adjusted means, SE and letters equal emmeans")
+  check(bad[["rcbd"]] == 0, "RCBD with missing plots: adjusted means, SE and letters equal emmeans")
+  check(bad[["comb"]] == 0, "Combined CRD with unequal plots: F equals car::Anova(type = 2); adjusted means and letters equal emmeans")
+}
+
+# ---- random environments: the treatment against the interaction, as aov() with Error(Env:Treatment) ----
+set.seed(4); d <- expand.grid(T = factor(1:4), E = factor(1:5), k = 1:3); d$y <- rnorm(4)[d$T] + rnorm(5)[d$E] + rnorm(20, 0, 0.8)[interaction(d$T, d$E)] + rnorm(60, 10)
+r <- star_combined(d, "y", "T", "E", design = "CRD", env_effect = "random")
+s <- summary(suppressWarnings(stats::aov(y ~ E + T + Error(E:T), d)))[["Error: E:T"]][[1]]
+check(same(r$anova$F[r$anova$Source == "T"], fv(s, "T")), "Combined CRD, random environments: F of the treatment equals aov() with Error(E:T)")
+
+# ---- repeated measures: Greenhouse-Geisser, Huynh-Feldt and Mauchly (anova.mlm, mauchly.test) ----
+set.seed(5); w <- matrix(rnorm(60), 15) %*% chol(0.5^abs(outer(1:4, 1:4, "-"))) + 10; g <- factor(rep(1:3, each = 5)); w <- w + outer(as.integer(g), 1:4) * 0.4
+l <- data.frame(plot = rep(1:15, 4), trt = rep(g, 4), time = rep(1:4, each = 15), y = as.vector(w))
+r <- star_repeated(l, "y", "trt", "time", block = "plot", design = "RepCRD")
+fit <- stats::lm(w ~ g); a <- stats::anova(fit, X = ~1, test = "Spherical"); mt <- stats::mauchly.test(fit, X = ~1)
+check(same(r$anova$F[r$anova$Source == "time"], a["(Intercept)", "F"]) && same(r$sphericity$mauchly$W, mt$statistic) && same(r$sphericity$mauchly$p, mt$p.value),
+      "Repeated measures: F of time and Mauchly's W and p equal anova.mlm() and mauchly.test()")
+
+# ---- ties in rank tests, unequal variances and one-sided t tests, regression and correlation against base R ----
+set.seed(6); ok <- c(kw = TRUE, fr = TRUE, tt = TRUE, reg = TRUE)
+for (i in 1:15) {
+  d <- expand.grid(T = factor(1:4), B = factor(1:6)); d$y <- sample(1:4, 24, TRUE)
+  k <- star_nonparametric(d, "y", "T"); q <- stats::kruskal.test(y ~ T, d); ok["kw"] <- ok["kw"] && same(k$statistic, q$statistic) && same(k$p, q$p.value)
+  k <- star_nonparametric(d, "y", "T", block = "B"); q <- stats::friedman.test(y ~ T | B, d); ok["fr"] <- ok["fr"] && same(k$statistic, q$statistic) && same(k$p, q$p.value)
+  z <- data.frame(g = rep(c("a", "b"), c(5, 9)), y = rnorm(14, 10, rep(c(1, 3), c(5, 9)))); alt <- c("two.sided", "less", "greater")[i %% 3 + 1]
+x <- star_ttest(z, "independent", "y", "g", alternative = alt)$test; p <- lapply(c(TRUE, FALSE), function(v) stats::t.test(y ~ g, z, var.equal = v, alternative = alt))
+  ok["tt"] <- ok["tt"] && same(x$P, vapply(p, function(v) v$p.value, 0)) && same(x$DF, vapply(p, function(v) unname(v$parameter), 0))
+  m <- mtcars[sample(32, 20), ]; x <- star_regression(m, "mpg", c("wt", "hp"))$coefficients; ok["reg"] <- ok["reg"] && same(as.matrix(x[2:5]), summary(stats::lm(mpg ~ wt + hp, m))$coefficients)
+}
+check(ok["kw"] && ok["fr"], "Rank tests with many ties: Kruskal-Wallis and Friedman equal base R")
+check(ok["tt"], "t tests with unequal variances and sizes, one- and two-sided: p equals t.test()")
+check(ok["reg"], "Multiple regression: estimates, SE, t and p equal lm()")
 
 if (length(skipped)) cat("\nskipped (package not installed):", paste(unique(skipped), collapse = ", "), "\n")
 cat("\nAll reference checks passed.\n")

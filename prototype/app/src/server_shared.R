@@ -4,7 +4,7 @@
       if (input[[paste0(p, "_src")]] == "ex") { s <- setups[[input[[paste0(p, "_example")]]]]; req(s); return(read.csv(s$file)) }
       f <- input[[paste0(p, "_file")]]; req(f)
       tryCatch(star_read_table(f$datapath, f$name),
-               error = function(e) { showNotification(paste("Could not read the file:", conditionMessage(e)), type = "error"); req(FALSE) })
+               error = function(e) { showNotification(msg_ui(paste("Could not read the file:", conditionMessage(e))), type = "error", duration = 30); req(FALSE) })
     })
     output[[paste0(p, "_read_note")]] <- renderUI(if (input[[paste0(p, "_src")]] == "up") read_note_ui(d()))
     d

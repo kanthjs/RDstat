@@ -10,11 +10,11 @@
     tryCatch(star_correlation(corr_dat(), input$corr_vars, input$corr_method, input$corr_alt, as.numeric(input$corr_alpha), input$corr_adjust), error = as_error)
   }) |> bindEvent(input$go_corr)
   corr_ok <- reactive({ r <- corr_res(); req(!inherits(r, "star_error")); r })
-  corr_stale <- stale_flag("go_corr", reactive(list(input$corr_src, input$corr_example, input$corr_file$name, input$corr_vars, input$corr_method,
+  corr_stale <- stale_flag("go_corr", reactive(list(input$corr_src, input$corr_example, input$corr_file$name, input$corr_file$datapath, input$corr_vars, input$corr_method,
                                                     input$corr_alt, input$corr_adjust, input$corr_alpha)))
   output$corr_msg <- renderUI({
     if (!isTRUE(input$go_corr > 0)) return(run_hint("Run correlation"))
-    r <- corr_res()
+    r <- run_result(corr_res()); if (inherits(r, "run_missing")) return(missing_note(r))
     tagList(if (corr_stale()) stale_note("go_corr"), if (inherits(r, "star_error")) error_box(r$message))
   })
   corr_tables <- reactive({ r <- corr_ok(); list(matrix = corr_matrix_display(r), pairs = corr_pairs_display(r)) })

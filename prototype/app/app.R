@@ -261,6 +261,7 @@ about_ui <- div(
       tags$tr(tags$td("การวิเคราะห์รวมหลายสถานที่/ฤดู"), tags$td("STAR 2.0.2 (", code("combAOVTest()"), ")")),
       tags$tr(tags$td("วัดซ้ำตามเวลา (Greenhouse-Geisser, Huynh-Feldt, Mauchly)"), tags$td(code("anova.mlm()"), " และ ", code("mauchly.test()"), " ของ R")),
       tags$tr(tags$td("ประมาณค่าแปลงที่หายใน RCBD"), tags$td("ค่าที่ทำให้ SS ของความคลาดเคลื่อนต่ำสุด (วิธีของ Yates) คำนวณแยกด้วย ", code("optimize()"))),
+      tags$tr(tags$td("จำนวนแปลงไม่เท่ากัน: ผลบวกกำลังสองแบบ Type II, ค่าเฉลี่ยที่ปรับแล้ว และค่า p รายคู่"), tags$td("แพ็กเกจ car และ emmeans")),
       tags$tr(tags$td("Welch's ANOVA และ Games-Howell"), tags$td(code("oneway.test()"), " ของ R และแพ็กเกจ rstatix")),
       tags$tr(tags$td("Kruskal-Wallis และ Dunn's test"), tags$td("STAR 2.0.2, ", code("kruskal.test()"), " และแพ็กเกจ dunn.test")),
       tags$tr(tags$td("ค่าเฉลี่ยตัดปลาย (Wilcox, Yuen)"), tags$td("แพ็กเกจ WRS2")),

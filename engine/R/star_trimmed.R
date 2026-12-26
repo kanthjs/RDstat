@@ -76,6 +76,9 @@ star_trimmed <- function(data, response, treatment, alpha = 0.05, tr = 0.2, B = 
   if (k < 2) stop("The treatment needs at least two levels.", call. = FALSE)
   if (any(vapply(split(y, g), .star_tm_h, 0, tr = tr) < 2)) stop("Too few observations per treatment for trimmed means (at least 3 are needed).", call. = FALSE)
   x <- split(y, g); n <- lengths(x)
+  flat <- lv[vapply(x, .star_tm_d, 0, tr = tr) <= 1e-20 * max(y^2)]
+  if (length(flat)) stop(sprintf("After trimming, every value of %s is the same, so its variance is zero and the trimmed-means comparison cannot be computed.", paste0("'", utils::head(flat, 3), "'", collapse = ", ")),
+                         " The standard ANOVA or the rank-based test can be used.", call. = FALSE)
   ow <- .star_t1way(y, g, tr)
   pairs <- utils::combn(k, 2)
   yu <- do.call(rbind, lapply(seq_len(ncol(pairs)), function(j) {
@@ -101,12 +104,15 @@ star_trimmed <- function(data, response, treatment, alpha = 0.05, tr = 0.2, B = 
   structure(res, class = "star_trimmed")
 }
 
+.star_trim_flat <- "After trimming, all the values are the same, so the variance is zero and the trimmed-means test cannot be computed. The Wilcoxon test can be used."
+
 ## trimmed-means test for a star_ttest() result: Yuen (two groups), or the trimmed mean of the differences / values
 star_tt_trimmed <- function(r, tr = 0.2, B = 2000) {
   d <- r$data; conf <- r$conf_level; alt <- r$alternative
   if (r$type == "independent") {
     a <- d$Value[d$Group == levels(d$Group)[1]]; b <- d$Value[d$Group == levels(d$Group)[2]]
     if (min(.star_tm_h(a, tr), .star_tm_h(b, tr)) < 2) stop("Too few observations for trimmed means (at least 3 per group).", call. = FALSE)
+    if (.star_tm_d(a, tr) + .star_tm_d(b, tr) <= 1e-20 * max(a^2, b^2)) stop(.star_trim_flat, call. = FALSE)
     t <- .star_yuen(a, b, tr, conf, alt)
     boot <- .star_boot(function() .star_tmean(sample(a, replace = TRUE), tr) - .star_tmean(sample(b, replace = TRUE), tr), B, conf)
     method <- sprintf("Yuen's test (%g%% trimmed means)", 100 * tr)
@@ -115,6 +121,7 @@ star_tt_trimmed <- function(r, tr = 0.2, B = 2000) {
     v <- if (r$type == "paired") { w <- stats::reshape(d[c("Pair", "Group", "Value")], idvar = "Pair", timevar = "Group", direction = "wide"); w[[2]] - w[[3]] } else d$Value
     mu <- if (r$type == "one") r$mu else 0
     if (.star_tm_h(v, tr) < 2) stop("Too few observations for trimmed means (at least 3).", call. = FALSE)
+    if (.star_tm_d(v, tr) <= 1e-20 * max(v^2)) stop(.star_trim_flat, call. = FALSE)
     t <- .star_trim1(v, mu, tr, conf, alt)
     boot <- .star_boot(function() .star_tmean(sample(v, replace = TRUE), tr) - mu, B, conf)
     method <- sprintf("Trimmed mean (%g%%) of the %s", 100 * tr, if (r$type == "paired") "differences" else "values")

@@ -30,13 +30,14 @@ star_repeated <- function(data, response, treatment, time, block,
   # just the alphabetical order of read.csv(stringsAsFactors = TRUE)
   tf <- data[[time]]
   if (!is.factor(tf) || identical(levels(tf), sort(levels(tf)))) {
-    tv <- trimws(star_squash_space(as.character(data[[time]])))
+    tv <- star_clean_label(data[[time]])
     tv[star_is_blank(tv)] <- NA
     data[[time]] <- factor(tv, levels = .star_time_order(tv))
   }
   d <- star_prepare_data(data, response, c(treatment, time), block)
+  if (crd) d <- .star_plots_within(d, block, treatment)
   if (any(is.na(d[[response]]))) {
-    stop("The response has ", sum(is.na(d[[response]])), " missing value(s); the repeated-measures analysis needs every plot measured at every time. Remove the plots with missing values or fill them in and try again.", call. = FALSE)
+    stop("The response has ", sum(is.na(d[[response]])), " missing value(s) (", .star_missing_where(data[[response]]), "); the repeated-measures analysis needs every plot measured at every time. Remove the plots with missing values or fill them in and try again.", call. = FALSE)
   }
   if (nlevels(d[[time]]) < 2) stop("The time factor needs at least two times.", call. = FALSE)
   cnt <- table(d[[block]], d[[treatment]], d[[time]])
@@ -63,8 +64,9 @@ star_repeated <- function(data, response, treatment, time, block,
 ## Order of the times: by the number in each label when every label has a different one ("D30", "60 DAP", "Week 2",
 ## "30 วัน"), otherwise the order in which they first appear in the file ("Before", "After").
 .star_time_order <- function(v) {
-  lab <- unique(trimws(star_squash_space(as.character(v[!star_is_blank(v)]))))
-  num <- suppressWarnings(as.numeric(regmatches(lab, regexpr("-?[0-9]+([.][0-9]+)?", lab))))
+  lab <- unique(star_clean_label(v[!star_is_blank(v)]))
+  # a minus sign counts only at the start or after a space ("Day -7"); in "D-30" it is a hyphen
+  num <- suppressWarnings(as.numeric(regmatches(lab, regexpr("((?<![^ ])-)?[0-9]+([.][0-9]+)?", lab, perl = TRUE))))
   if (length(num) == length(lab) && !anyDuplicated(num)) lab[order(num)] else lab
 }
 

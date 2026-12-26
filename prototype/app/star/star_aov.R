@@ -29,18 +29,23 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   # that model is fitted directly here. An RCBD with missing plots has them estimated by least squares
   # (.star_estimate_missing) and its error df reduced, as STAR does.
   type2 <- FALSE
+  adj_fit <- NULL # the model that gives adjusted means, when the raw ones are not comparable
   if (design == "CRD" || (!anyNA(y) && .star_is_balanced(d[c(block, factors)]))) {
     raw <- .star_anova_table(summary(stats::aov(.star_aov_formula(response, factors, block), data = d)))
     type2 <- design == "CRD" && length(factors) == 2 && length(unique(table(d[!is.na(y), factors]))) > 1
     if (type2) {
       raw <- .star_type2(raw, d, response, factors)
-      data_notes <- c(data_notes, "The treatment combinations have unequal numbers of plots, so the main effects use type II sums of squares: each factor is adjusted for the other, so the order of the factors does not matter, and the sums of squares do not add up to the total.")
+      data_notes <- c(data_notes, "The treatment combinations have unequal numbers of plots, so the main effects use type II sums of squares: each factor is adjusted for the other, so the order of the factors does not matter, and the sums of squares do not add up to the total.",
+                      "The means of each factor are adjusted for the other factor (least-squares means), like the F tests; the plain averages would mix the two effects. The cell means are plain averages.")
+      adj_fit <- stats::lm(stats::as.formula(paste0("`", response, "` ~ `", factors[1], "` + `", factors[2], "`")), data = d[!is.na(y), , drop = FALSE])
     }
     if (anyNA(y)) data_notes <- c(data_notes, sprintf("The %d row(s) with a missing response were left out of the analysis.", sum(is.na(y))))
   } else {
     est <- .star_estimate_missing(d, response, factors, block)
     raw <- .star_adjust_error_df(.star_anova_table(summary(stats::aov(.star_aov_formula(response, factors, block), data = est$data))), est$df_error)
-    data_notes <- c(data_notes, sprintf("%d missing response value(s) were estimated by least squares (Yates' missing-plot method: the values predicted by lm() fitted to the observed data); the error degrees of freedom are reduced by %d.", est$n_missing, est$n_missing))
+    data_notes <- c(data_notes, sprintf("%d missing response value(s) were estimated by least squares (Yates' missing-plot method: the values predicted by lm() fitted to the observed data); the error degrees of freedom are reduced by %d.", est$n_missing, est$n_missing),
+                    "The means are adjusted for the missing plots (least-squares means), so a treatment neither gains nor loses from the block it is missing in.")
+    adj_fit <- est$fit
   }
   anova <- data.frame(
     Source = gsub("`", "", trimws(rownames(raw)), fixed = TRUE), DF = raw[[1]], SS = raw[[2]], MS = raw[[3]],
@@ -48,9 +53,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   )
   err <- anova[anova$Source == "Error", ]
   if (!nrow(err) || err$DF < 1) stop("There are no error degrees of freedom: each treatment needs more than one plot (replication) to test differences.", call. = FALSE)
-  if (err$SS <= 1e-10 * sum((y - mean(y, na.rm = TRUE))^2, na.rm = TRUE)) {
-    stop("The error variance is zero: every plot equals the mean of its treatment, so F and P cannot be computed. Check that the response column holds the plot values and not treatment means repeated on each row.", call. = FALSE)
-  }
+  .star_check_error(err$SS, y)
   n_obs <- as.data.frame(table(d[!is.na(y), factors, drop = FALSE]), stringsAsFactors = FALSE)
   names(n_obs)[seq_along(factors)] <- factors
   single <- n_obs[n_obs$Freq == 1, factors, drop = FALSE]
@@ -76,11 +79,21 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   mm <- .star_main_means(y, d, factors, test, dfe, mse, alpha, interaction_sig)
   means <- mm$means
   tests_used <- mm$tests
+  if (!is.null(adj_fit)) means <- .star_main_adjusted(adj_fit, d, y, factors, tests_used, dfe, mse, alpha, interaction_sig)
 
   cells <- simple <- NULL
   if (length(factors) == 2) {
     cells <- .star_cell_means(y, d, factors[1], factors[2])
     if (interaction_sig) simple <- .star_simple_effects(y, d, factors, test, dfe, mse, alpha)
+    if (!is.null(adj_fit) && design == "RCBD") {
+      for (lv in levels(d[[factors[2]]])) {
+        a <- .star_adjusted_means(adj_fit, d, y, factors[1], "LSD", err$DF, err$MS, alpha, at = stats::setNames(list(lv), factors[2]))
+        i <- which(cells[[factors[2]]] == lv)
+        j <- match(cells[[factors[1]]][i], a$Treatment)
+        cells$Mean[i] <- a$Mean[j]; cells$SE[i] <- a$SE[j]
+      }
+      if (interaction_sig) simple <- .star_simple_effects(y, d, factors, test, dfe, mse, alpha, adj_fit = adj_fit)
+    }
   }
 
   diagnostics <- tryCatch(star_diagnostics(data, response, factors, block, alpha), error = \(e) NULL)
@@ -93,6 +106,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
     list(
       anova = anova, effects = effects, means = means, cells = cells, simple = simple,
       grand_mean = grand_mean, cv = cv, ss_type = if (isTRUE(type2)) "II" else "I", test = test, tests_used = tests_used,
+      adjusted = !is.null(adj_fit),
       alpha = alpha, design = design, response = response, treatment = factors[1], factors = factors,
       block = block, p_treatment = effects$P[1], significant = effects$Significant[1],
       interaction_significant = interaction_sig, summary = summary_text, apa = apa,
@@ -100,6 +114,13 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
     ),
     class = "star_aov"
   )
+}
+
+# Stops when the error sum of squares is zero (up to rounding), for any design
+.star_check_error <- function(ss_error, y) {
+  if (ss_error <= 1e-10 * sum((y - mean(y, na.rm = TRUE))^2, na.rm = TRUE)) {
+    stop("The error variance is zero: every plot equals the mean of its treatment, so F and P cannot be computed. Check that the response column holds the plot values and not treatment means repeated on each row.", call. = FALSE)
+  }
 }
 
 # The ANOVA table of summary(aov()): the residual row named Error, and a Total row (df and sum of squares)
@@ -150,6 +171,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   absent_only <- sum(n_cell == 0) # plots with no row at all, as opposed to a row with an empty response
   if (any(n_cell == 0)) { # add the absent plots as missing values
     absent <- as.data.frame(n_cell, stringsAsFactors = FALSE)
+    names(absent)[seq_along(keys)] <- keys # as.data.frame() rewrites names with spaces or Thai vowels ("Rep No", "ซ้ำ")
     absent <- absent[absent$Freq == 0, keys, drop = FALSE]
     for (k in keys) absent[[k]] <- factor(absent[[k]], levels = levels(d[[k]]))
     absent[[response]] <- NA_real_
@@ -172,7 +194,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
     stop("The missing values cannot be estimated: a treatment or block has too few observed plots.", call. = FALSE)
   }
   d[[response]][miss] <- unname(pred)
-  list(data = d, n_missing = sum(miss), df_error = stats::df.residual(fit))
+  list(data = d, n_missing = sum(miss), df_error = stats::df.residual(fit), fit = fit)
 }
 
 # The ANOVA table of the completed data with the error df of the observed data: error MS, F and P recomputed, and the
@@ -201,6 +223,7 @@ star_aov <- function(data, response, treatment, block = NULL, design = c("CRD", 
   cnt <- table(d[keys])
   if (all(cnt == 1)) return("")
   cells <- as.data.frame(cnt, stringsAsFactors = FALSE)
+  names(cells)[seq_along(keys)] <- keys # as.data.frame() rewrites names with spaces or Thai vowels ("Rep No", "ซ้ำ")
   show <- function(rows) {
     lab <- apply(rows[keys], 1, function(r) paste(paste(keys, "=", r), collapse = ", "))
     paste0(paste0("(", utils::head(lab, max_show), ")", collapse = "; "), if (length(lab) > max_show) sprintf("; and %d more", length(lab) - max_show) else "")

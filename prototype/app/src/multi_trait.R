@@ -64,6 +64,7 @@ multi_trait_tables <- function(fits) {
     }
     tb
   })
+  out$adjusted <- names(fits)[vapply(fits, function(r) isTRUE(r$adjusted), NA)]
   out$interaction <- names(fits)[vapply(fits, function(r) isTRUE(r$interaction_significant), NA)]
   if (length(fs) == 2) {
     key <- function(cl) paste(cl[[fs[1]]], cl[[fs[2]]], sep = "\r")
@@ -99,6 +100,7 @@ multi_trait_note <- function(mt, s) paste0(
   "Means with the same letter within a column are not significantly different (", paste(vapply(names(mt$tests), function(f) paste0(if (length(mt$tests) > 1) paste0(f, ": "), paste(mt$tests[[f]], collapse = " / ")), ""), collapse = "; "), " test, alpha = ", format(s$alpha),
   "). A column without letters has no significant F test for the factor", if (length(mt$tables) == 2) ", or a significant interaction" else "", ". ", sig_mark_note(s$alpha),
   " Assumptions: ok = met, mild = a small departure the analysis tolerates, check = a clear departure or an outlier.",
+  if (length(mt$adjusted)) sprintf(" The means of %s are adjusted (least-squares means), and their SE(m) and LSD are averages over the treatments.", paste(mt$adjusted, collapse = ", ")) else "",
   if (s$transform != "none") sprintf(" All traits were transformed as %s; the means are on the transformed scale.", transforms[[s$transform]]$label) else "")
 
 multi_trait_ui <- function() div(

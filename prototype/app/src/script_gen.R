@@ -5,25 +5,37 @@ r_str <- function(x) encodeString(as.character(x), quote = "\"")
 r_vec <- function(x) if (length(x) == 1) r_str(x) else paste0("c(", paste(r_str(x), collapse = ", "), ")")
 r_num <- function(x) format(x, digits = 15)
 
+# An engine function as script text under a plain name: the code itself, so a script cannot drift from the app
+script_fun <- function(name, fun) {
+  txt <- deparse(fun, width.cutoff = 120L, control = c("keepNA", "keepInteger", "niceNames", "showAttributes"))
+  for (k in names(script_fun_names)) txt <- gsub(k, script_fun_names[[k]], txt, fixed = TRUE)
+  txt[1] <- paste(name, "<-", txt[1])
+  txt
+}
+script_fun_names <- c(star_squash_space = "clean_text", star_is_blank = "is_blank", .star_letters = "mean_letters", .star_pair_p = "pair_p")
 script_parse_number <- c(
-  "parse_number <- function(x) {",
-  "  if (is.numeric(x)) return(x)",
-  "  s <- trimws(gsub(intToUtf8(8203), \"\", gsub(intToUtf8(160), \" \", as.character(x), fixed = TRUE), fixed = TRUE))",
-  "  s[tolower(s) %in% c(\"\", \"na\", \"n/a\", \"nan\", \"null\", \"none\", \"missing\", \"-\", \"--\", \".\")] <- NA",
-  "  s <- sub(\"%$\", \"\", s)",
-  "  s <- sub(\"^\\\\$\\\\s*(?=[-+]?[0-9.,])\", \"\", s, perl = TRUE)",
-  "  s <- sub(\"(?<=[0-9.])\\\\s*[A-Za-z/%]+$\", \"\", s, perl = TRUE)",
-  "  s <- gsub(\" \", \"\", s)",
-  "  has_dot <- grepl(\".\", s, fixed = TRUE); has_com <- grepl(\",\", s, fixed = TRUE)",
-  "  both <- has_dot & has_com & !is.na(s); last_comma <- both & grepl(\",[^.]*$\", s)",
-  "  s[last_comma] <- gsub(\",\", \".\", gsub(\".\", \"\", s[last_comma], fixed = TRUE), fixed = TRUE)",
-  "  only_com <- has_com & !has_dot & !is.na(s)",
-  "  thousands <- only_com & grepl(\"^[-+]?[0-9]{1,3}(,[0-9]{3})+$\", s)",
-  "  s[thousands] <- gsub(\",\", \"\", s[thousands], fixed = TRUE)",
-  "  s[only_com & !thousands] <- sub(\",\", \".\", s[only_com & !thousands], fixed = TRUE)",
-  "  s[both & !last_comma] <- gsub(\",\", \"\", s[both & !last_comma], fixed = TRUE)",
-  "  suppressWarnings(as.numeric(s))",
-  "}")
+  script_fun("clean_text", star_squash_space),
+  script_fun("parse_number", star_parse_number),
+  "# labels as the app reads them: spaces trimmed, invisible characters removed, one spelling for look-alike Thai vowels",
+  "clean_label <- function(x) gsub(\"\\\\s+\", \" \", trimws(clean_text(as.character(x))))")
+# comparisons the app does not take from agricolae: letters from the p value of every pair (unequal replication), and
+# adjusted (least-squares) means. Added to a script only when it needs them.
+script_pair_funs <- function() c(
+  "# p value of every pair of means, and letters that agree with them (two means share a letter when p >= alpha)",
+  script_fun("pair_p", .star_pair_p), script_fun("mean_letters", .star_letters),
+  "compare_unequal <- function(y, tr, test, dfe, mse, alpha) {",
+  "  n <- tapply(y, tr, length); m <- tapply(y, tr, mean); lv <- names(m); n <- as.numeric(n); m <- as.numeric(m)",
+  "  g <- mean_letters(lv, m, pair_p(m, sqrt(mse * outer(1 / n, 1 / n, \"+\")), test, dfe), alpha)",
+  "  list(means = data.frame(mean = m, n = n, row.names = lv), groups = data.frame(mean = m, groups = unname(g), row.names = lv))",
+  "}", "")
+script_adjusted_funs <- function() c(
+  "# adjusted (least-squares) means of a linear model and their comparison",
+  script_fun("adjusted_means", .star_adjusted_means),
+  "compare_adjusted <- function(...) {",
+  "  a <- adjusted_means(...)",
+  "  list(means = data.frame(mean = a$Mean, n = a$N, se = a$SE, row.names = a$Treatment), groups = data.frame(mean = a$Mean, groups = a$Group, row.names = a$Treatment))",
+  "}", "")
+script_unequal <- function(r, cols) length(unique(as.integer(table(r$data[!is.na(r$data[[r$response]]), cols])))) > 1
 
 script_header <- function(title, file) {
   has_file <- !is.null(file) && !is.na(file)
@@ -68,7 +80,7 @@ script_tt <- function(r, file = NULL) {
   body <- switch(r$type,
     independent = c(
       script_num("y", r$response),
-      sprintf("g <- gsub(\"[[:space:]]+\", \" \", trimws(as.character(d[[%s]])))", r_str(r$group)),
+      sprintf("g <- clean_label(d[[%s]])", r_str(r$group)),
       sprintf("a <- y[g == %s & !is.na(y)]   # first group", r_str(r$labels[1])),
       sprintf("b <- y[g == %s & !is.na(y)]   # second group", r_str(r$labels[2])),
       "",
@@ -190,8 +202,9 @@ script_aov_supported <- function(r) {
   r$design %in% c("SplitCRD", "SplitRCBD", "CombCRD", "CombRCBD", "RepCRD", "RepRCBD") || (r$design %in% c("CRD", "RCBD") && !(r$design == "RCBD" && anyNA(r$data[[r$response]])))
 }
 
-script_compare <- function(test, y, tr, alpha, dfe = "dfe", mse = "mse") {
+script_compare <- function(test, y, tr, alpha, dfe = "dfe", mse = "mse", unequal = FALSE) {
   a <- r_num(alpha)
+  if (unequal && test %in% c("LSD", "bonferroni", "HSD", "scheffe")) return(sprintf("compare_unequal(%s, %s, %s, %s, %s, %s)", y, tr, r_str(test), dfe, mse, a))
   switch(test,
     LSD = sprintf("agricolae::LSD.test(%s, %s, %s, %s, %s, console = FALSE)", y, tr, dfe, mse, a),
     bonferroni = sprintf("agricolae::LSD.test(%s, %s, %s, %s, %s, p.adj = \"bonferroni\", console = FALSE)", y, tr, dfe, mse, a),
@@ -216,12 +229,15 @@ script_aov <- function(r, file = NULL) {
   bt <- function(x) sprintf("`%s`", x)
   fml <- paste(c(if (!is.null(blk)) bt(blk), paste(bt(f), collapse = " * ")), collapse = " + ")
   y <- "d[[\"y\"]]"
+  adj <- isTRUE(r$adjusted); uneq <- script_unequal(r, f)
   body <- c(
+    if (uneq) script_pair_funs(),
+    if (adj) script_adjusted_funs(),
     "# mean comparisons use the agricolae package: install.packages(\"agricolae\")",
     sprintf("y <- parse_number(d[[%s]])", r_str(resp)),
     trans,
     "d$y <- y",
-    sprintf("for (v in %s) d[[v]] <- factor(trimws(as.character(d[[v]])))", r_vec(c(f, blk))),
+    sprintf("for (v in %s) d[[v]] <- factor(clean_label(d[[v]]))", r_vec(c(f, blk))),
     sprintf("d <- d[complete.cases(d[c(\"y\", %s)]), ]   # rows with a missing value are left out", paste(r_str(c(f, blk)), collapse = ", ")),
     "",
     sprintf("fit <- aov(y ~ %s, data = d)", fml),
@@ -243,7 +259,9 @@ script_aov <- function(r, file = NULL) {
     "# mean comparisons: use them for effects that are significant",
     if (length(f) == 2) "# (with two factors, compare the main effects only when the interaction is not significant)",
     "cmp <- list()",
-    unlist(lapply(f, function(v) sprintf("cmp[[%s]] <- %s", r_str(v), script_compare(r$tests_used[[v]], "d$y", sprintf("d[[%s]]", r_str(v)), r$alpha)))),
+    if (adj) c("# means of each factor adjusted for the other factor", sprintf("add_fit <- lm(y ~ %s + %s, data = d)", bt(f[1]), bt(f[2])),
+               sprintf("cmp[[%s]] <- compare_adjusted(add_fit, d, d$y, %s, %s, dfe, mse, %s)", r_str(f), r_str(f), r_str(r$tests_used[f]), r_num(r$alpha)))
+    else unlist(lapply(f, function(v) sprintf("cmp[[%s]] <- %s", r_str(v), script_compare(r$tests_used[[v]], "d$y", sprintf("d[[%s]]", r_str(v)), r$alpha, unequal = uneq)))),
     sprintf("cmp   # means and letters; %s", "see cmp[[\"<factor>\"]]$groups"))
   if (length(f) == 2 && isTRUE(r$interaction_significant)) {
     sim <- unlist(lapply(rev(seq_along(f)), function(i) {
@@ -251,7 +269,7 @@ script_aov <- function(r, file = NULL) {
       c(sprintf("for (lv in levels(d[[%s]])) {", r_str(at_f)),
         sprintf("  s <- d[d[[%s]] == lv, ]", r_str(at_f)),
         sprintf("  simple[[paste(%s, \"within\", %s, \"=\", lv)]] <- %s", r_str(cmp_f), r_str(at_f),
-                script_compare(r$tests_used[[cmp_f]], "s$y", sprintf("droplevels(s[[%s]])", r_str(cmp_f)), r$alpha)),
+                script_compare(r$tests_used[[cmp_f]], "s$y", sprintf("droplevels(s[[%s]])", r_str(cmp_f)), r$alpha, unequal = uneq)),
         "}")
     }))
     body <- c(body, "", "# the interaction is significant, so each factor is compared within the levels of the other", "simple <- list()", sim, "simple")
@@ -267,7 +285,7 @@ script_np <- function(np, file = NULL) {
     "# rank-based tests use the agricolae package: install.packages(\"agricolae\")",
     script_num("y", np$response),
     "d$y <- y",
-    sprintf("for (v in %s) d[[v]] <- factor(trimws(as.character(d[[v]])))", r_vec(c(f, blk))),
+    sprintf("for (v in %s) d[[v]] <- factor(clean_label(d[[v]]))", r_vec(c(f, blk))),
     sprintf("d <- d[complete.cases(d[c(\"y\", %s)]), ]   # rows with a missing value are left out", paste(r_str(c(f, blk)), collapse = ", ")),
     "",
     if (is.null(blk)) sprintf("np <- agricolae::kruskal(d$y, d[[%s]], alpha = %s, console = FALSE)   # Kruskal-Wallis", r_str(f), r_num(np$alpha))
@@ -297,7 +315,7 @@ script_welch <- function(w, r, file = NULL) {
     script_num("y", resp),
     trans,
     "d$y <- y",
-    sprintf("d$g <- factor(trimws(as.character(d[[%s]])))", r_str(f)),
+    sprintf("d$g <- factor(clean_label(d[[%s]]))", r_str(f)),
     "d <- d[complete.cases(d[c(\"y\", \"g\")]), ]   # rows with a missing value are left out",
     "",
     "welch <- oneway.test(y ~ g, data = d, var.equal = FALSE)   # Welch's ANOVA: no equal-variance assumption",
@@ -331,7 +349,7 @@ script_split <- function(r, file = NULL, title = NULL) {
     sprintf("y <- parse_number(d[[%s]])", r_str(resp)),
     trans,
     "d$y <- y",
-    sprintf("for (v in %s) d[[v]] <- factor(trimws(as.character(d[[v]])))", r_vec(c(main, sub, blk))),
+    sprintf("for (v in %s) d[[v]] <- factor(clean_label(d[[v]]))", r_vec(c(main, sub, blk))),
     sprintf("d <- d[complete.cases(d[c(\"y\", %s)]), ]", paste(r_str(c(main, sub, blk)), collapse = ", ")),
     sprintf("d$.wp <- interaction(d[[%s]], d[[%s]], drop = TRUE)   # whole plot = %s x main-plot level", r_str(blk), r_str(main), if (crd) "replication" else "block"),
     "",
@@ -381,12 +399,14 @@ script_combined <- function(r, file = NULL) {
   fml <- if (rcbd) sprintf("y ~ %s + %s:%s + %s + %s:%s", bt(env), bt(env), bt(blk), bt(trt), bt(trt), bt(env)) else sprintf("y ~ %s + %s + %s:%s", bt(env), bt(trt), bt(trt), bt(env))
   fml_env <- if (rcbd) sprintf("y ~ %s + %s", bt(blk), bt(trt)) else sprintf("y ~ %s", bt(trt))
   a <- r_num(r$alpha)
+  adj <- isTRUE(r$adjusted)
   body <- c(
+    if (adj) c(script_pair_funs(), script_adjusted_funs()),
     "# mean comparisons use the agricolae package: install.packages(\"agricolae\")",
     sprintf("y <- parse_number(d[[%s]])", r_str(resp)),
     trans,
     "d$y <- y",
-    sprintf("for (v in %s) d[[v]] <- factor(trimws(as.character(d[[v]])))", r_vec(c(trt, env, blk))),
+    sprintf("for (v in %s) d[[v]] <- factor(clean_label(d[[v]]))", r_vec(c(trt, env, blk))),
     sprintf("d <- d[complete.cases(d[c(\"y\", %s)]), ]   # rows with a missing value are left out", paste(r_str(c(trt, env, blk)), collapse = ", ")),
     "",
     sprintf("fit <- aov(%s, data = d)", fml),
@@ -396,6 +416,12 @@ script_combined <- function(r, file = NULL) {
             r_str(paste(trt, env, sep = ":")), r_str(paste(env, trt, sep = ":"))),
     if (rcbd) sprintf("i_rep <- which(rn %%in%% c(%s, %s))   # block within environment", r_str(paste(env, blk, sep = ":")), r_str(paste(blk, env, sep = ":"))),
     "dfe <- tab$Df[i_err]; mse <- tab[[\"Mean Sq\"]][i_err]",
+    if (adj) c(
+      "# the plots are unequal in number: type II sums of squares, each factor adjusted for the other",
+      sprintf("add_fit <- lm(y ~ %s + %s, data = d)", bt(env), bt(trt)),
+      sprintf("tab[c(i_env, i_trt), \"Sum Sq\"] <- c(deviance(lm(y ~ %s, data = d)), deviance(lm(y ~ %s, data = d))) - deviance(add_fit)", bt(trt), bt(env)),
+      "ii <- c(i_env, i_trt); tab[ii, \"Mean Sq\"] <- tab[ii, \"Sum Sq\"] / tab$Df[ii]; tab[ii, \"F value\"] <- tab[ii, \"Mean Sq\"] / mse",
+      "tab[ii, \"Pr(>F)\"] <- pf(tab[ii, \"F value\"], tab$Df[ii], dfe, lower.tail = FALSE)"),
     if (rcbd) c(
       "df_rep <- tab$Df[i_rep]; ms_rep <- tab[[\"Mean Sq\"]][i_rep]",
       "# the environment is tested against block within environment",
@@ -414,20 +440,27 @@ script_combined <- function(r, file = NULL) {
     "# each environment on its own, and Bartlett's test of equal error variances",
     sprintf("by_env <- do.call(rbind, lapply(levels(d[[%s]]), function(lv) {", r_str(env)),
     sprintf("  s <- droplevels(d[d[[%s]] == lv, ])", r_str(env)),
+    sprintf("  if (df.residual(lm(%s, data = s)) < 1) return(data.frame(Environment = lv, ErrorMS = NA, ErrorDF = 0, F = NA, P = NA))   # one plot per treatment: no error of its own", fml_env),
     sprintf("  t1 <- summary(aov(%s, data = s))[[1]]; k <- match(%s, gsub(\"`\", \"\", trimws(rownames(t1)), fixed = TRUE))", fml_env, r_str(trt)),
     sprintf("  data.frame(Environment = lv, ErrorMS = t1[[\"Mean Sq\"]][nrow(t1)], ErrorDF = t1$Df[nrow(t1)], F = t1[[\"F value\"]][k], P = t1[[\"Pr(>F)\"]][k], stringsAsFactors = FALSE)"),
     "}))",
     "by_env",
+    "env_all <- by_env; by_env <- by_env[by_env$ErrorDF > 0, ]   # Bartlett's test uses the environments with an error",
     "k <- nrow(by_env); pooled <- sum(by_env$ErrorDF * by_env$ErrorMS) / sum(by_env$ErrorDF)",
     "chi <- (sum(by_env$ErrorDF) * log(pooled) - sum(by_env$ErrorDF * log(by_env$ErrorMS))) / (1 + (sum(1 / by_env$ErrorDF) - 1 / sum(by_env$ErrorDF)) / (3 * (k - 1)))",
-    "bartlett_p <- pchisq(chi, k - 1, lower.tail = FALSE)   # a small p means the pooled error may not be valid",
+    "by_env <- env_all; bartlett_p <- pchisq(chi, k - 1, lower.tail = FALSE)   # a small p means the pooled error may not be valid",
     "c(chi_square = chi, df = k - 1, p = bartlett_p)",
     "",
     "# mean comparisons: use them for effects that are significant (the main effects when the interaction is not)",
     "cmp <- list()",
+    if (adj) c("# means of each factor adjusted for the other factor",
+      sprintf("cmp[[%s]] <- compare_adjusted(add_fit, d, d$y, %s, %s, %s, %s, %s)", r_str(trt), r_str(trt), r_str(r$tests_used[[trt]]),
+              if (identical(r$env_effect, "random")) "df_int" else "dfe", if (identical(r$env_effect, "random")) "ms_int" else "mse", a),
+      sprintf("cmp[[%s]] <- compare_adjusted(add_fit, d, d$y, %s, %s, dfe, mse, %s)", r_str(env), r_str(env), r_str(r$tests_used[[env]]), a))
+    else c(
     sprintf("cmp[[%s]] <- %s", r_str(trt), script_compare(r$tests_used[[trt]], "d$y", sprintf("d[[%s]]", r_str(trt)), r$alpha,
                                                           if (identical(r$env_effect, "random")) "df_int" else "dfe", if (identical(r$env_effect, "random")) "ms_int" else "mse")),
-    sprintf("cmp[[%s]] <- %s", r_str(env), script_compare(r$tests_used[[env]], "d$y", sprintf("d[[%s]]", r_str(env)), r$alpha, if (rcbd) "df_rep" else "dfe", if (rcbd) "ms_rep" else "mse")),
+    sprintf("cmp[[%s]] <- %s", r_str(env), script_compare(r$tests_used[[env]], "d$y", sprintf("d[[%s]]", r_str(env)), r$alpha, if (rcbd) "df_rep" else "dfe", if (rcbd) "ms_rep" else "mse"))),
     "cmp")
   if (isTRUE(r$interaction_significant)) {
     sim <- unlist(lapply(c(trt, env), function(cmp_f) {
@@ -435,7 +468,7 @@ script_combined <- function(r, file = NULL) {
       c(sprintf("for (lv in levels(d[[%s]])) {", r_str(at_f)),
         sprintf("  s <- d[d[[%s]] == lv, ]", r_str(at_f)),
         sprintf("  simple[[paste(%s, \"within\", %s, \"=\", lv)]] <- %s", r_str(cmp_f), r_str(at_f),
-                script_compare(r$tests_used[[cmp_f]], "s$y", sprintf("droplevels(s[[%s]])", r_str(cmp_f)), r$alpha)),
+                script_compare(r$tests_used[[cmp_f]], "s$y", sprintf("droplevels(s[[%s]])", r_str(cmp_f)), r$alpha, unequal = adj)),
         "}")
     }))
     body <- c(body, "", "# the interaction is significant: each factor is compared within the levels of the other (pooled error)", "simple <- list()", sim, "simple")
@@ -459,7 +492,7 @@ script_trimmed <- function(x, r, file = NULL) {
   trans <- if (!is.null(r$transform)) sprintf("y <- switch(%s, log = log(y + 1), sqrt = sqrt(y + 0.5), arcsin = asin(sqrt(y / 100)) * 180 / pi)   # transformed response", r_str(r$transform))
   body <- c(
     script_num("y", resp), trans, "d$y <- y",
-    sprintf("d$g <- factor(trimws(as.character(d[[%s]])))", r_str(x$treatment)),
+    sprintf("d$g <- factor(clean_label(d[[%s]]))", r_str(x$treatment)),
     "d <- d[complete.cases(d[c(\"y\", \"g\")]), ]   # rows with a missing value are left out",
     "", script_trim_funs, "",
     "x <- split(d$y, d$g); J <- length(x)",
@@ -492,7 +525,7 @@ script_tt_trimmed <- function(r, s, file = NULL) {
   pfun <- c("p_of <- function(t, df) switch(alt, two.sided = 2 * pt(-abs(t), df), greater = pt(t, df, lower.tail = FALSE), less = pt(t, df))",
             sprintf("alt <- %s; conf <- %s", alt, conf))
   data <- switch(r$type,
-    independent = c(script_num("y", r$response), sprintf("g <- trimws(as.character(d[[%s]]))", r_str(r$group)),
+    independent = c(script_num("y", r$response), sprintf("g <- clean_label(d[[%s]])", r_str(r$group)),
                     sprintf("a <- y[g == %s & !is.na(y)]; b <- y[g == %s & !is.na(y)]", r_str(r$labels[1]), r_str(r$labels[2]))),
     paired = c(script_num("x1", r$x), script_num("x2", r$y), "ok <- !is.na(x1) & !is.na(x2)", "v <- x1[ok] - x2[ok]   # the differences", "mu <- 0"),
     one = c(script_num("v", r$response), "v <- v[!is.na(v)]", sprintf("mu <- %s", r_num(r$mu))))

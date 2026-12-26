@@ -17,6 +17,7 @@ msg_th_rules <- c(
     "คอลัมน์ \\1: ป้ายชื่อพิมพ์ไว้ครั้งเดียวต่อ \\2 แถว (อาจผสานเซลล์ใน Excel) จึงเติมลงในแถวว่างด้านล่าง \\3 แถว",
   "Skipped (\\d+) lines? above the column names: (.*)\\.$" = "ข้ามข้อความ \\1 บรรทัดที่อยู่เหนือชื่อคอลัมน์: \\2",
   "Left out (\\d+) columns? without a name holding only notes: (.*)\\.$" = "ไม่นำ \\1 คอลัมน์ที่ไม่มีชื่อและมีแต่หมายเหตุมาวิเคราะห์: \\2",
+  "Skipped (\\d+) row\\(s\\) that repeat the column names\\." = "ข้าม \\1 แถวที่เป็นชื่อคอลัมน์ซ้ำ",
   "Skipped (\\d+) summary rows? below the data: (.*)\\.$" = "ข้ามแถวสรุป \\1 แถวที่อยู่ใต้ข้อมูล: \\2",
 
   # ---- the response and the label columns ----
@@ -49,6 +50,20 @@ msg_th_rules <- c(
   "Column '([^']*)' has (\\d+) levels for (\\d+) rows; check that this is a treatment factor\\." = "คอลัมน์ '\\1' มี \\2 ระดับจากข้อมูล \\3 แถว โปรดตรวจว่าเป็นคอลัมน์กรรมวิธีจริง",
   "The block column '([^']*)' needs at least two levels\\." = "คอลัมน์บล็อก '\\1' ต้องมีอย่างน้อย 2 ระดับ",
   "(\\d+) of (\\d+) rows are used in the analysis\\." = "ใช้ข้อมูลในการวิเคราะห์ \\1 จาก \\2 แถว",
+
+  "The numbers in '([^']*)' run through the whole trial, so they were counted from 1 within each (.*?); the results are the same\\." = "เลขแปลงในคอลัมน์ '\\1' นับต่อกันทั้งงานทดลอง แอปจึงนับใหม่เริ่มจาก 1 ภายในแต่ละระดับของ \\2 ผลการวิเคราะห์เหมือนเดิม",
+  "(Response|Variable) '([^']*)': letters follow the numbers \\((.*?)\\), as in a table of means that were already compared\\. The letters were dropped; the analysis needs one row per plot, not the means\\." =
+    "คอลัมน์ '\\2' มีตัวอักษรต่อท้ายตัวเลข (\\3) เหมือนตารางค่าเฉลี่ยที่เปรียบเทียบแล้ว แอปตัดตัวอักษรออก แต่การวิเคราะห์ต้องใช้ข้อมูลรายแปลง (หนึ่งแถวต่อหนึ่งแปลง) ไม่ใช่ค่าเฉลี่ย",
+  "Only the first sheet \\((.*?)\\) was read; the file also has data on: (.*)\\.$" = "อ่านเฉพาะชีตแรก (\\1) ไฟล์นี้ยังมีข้อมูลในชีต: \\2",
+  "(Response|Variable) '([^']*)': the values have different units \\((.*?)\\)\\. The units were dropped and the numbers were NOT converted; put every value in one unit\\." =
+    "คอลัมน์ '\\2' มีหลายหน่วยปนกัน (\\3) แอปตัดชื่อหน่วยออกแต่ไม่ได้แปลงค่าให้ โปรดแก้ข้อมูลให้เป็นหน่วยเดียวกันก่อนวิเคราะห์",
+  "Variable '([^']*)': (\\d+) text value\\(s\\) were read as numbers \\(e\\.g\\. (.*?) -> (.*?)\\)\\.(?= |$)" = "ตัวแปร '\\1': อ่านข้อความเป็นตัวเลข \\2 ค่า (เช่น \\3 -> \\4)",
+  "Column '([^']*)': (\\d+) label\\(s\\) held invisible characters or Thai letters typed in another way \\(.*?\\); they were read as the usual spelling\\." =
+    "คอลัมน์ '\\1': ป้ายชื่อ \\2 ค่ามีอักขระที่มองไม่เห็น หรือพิมพ์สระคนละแบบแต่หน้าตาเหมือนกัน (เช่น เ+เ แทน แ) แอปรวมให้เป็นชื่อเดียวกันแล้ว",
+  "The means of each factor are adjusted for the other factor \\(least-squares means\\), like the F tests; the plain averages would mix the two effects\\. The cell means are plain averages\\." =
+    "ค่าเฉลี่ยของแต่ละปัจจัยปรับตามอีกปัจจัยหนึ่งแล้ว (least-squares means) ให้สอดคล้องกับ F test เพราะค่าเฉลี่ยธรรมดาจะมีผลของอีกปัจจัยปนอยู่ ส่วนค่าเฉลี่ยรายชุดกรรมวิธีเป็นค่าเฉลี่ยธรรมดา",
+  "The means are adjusted for the missing plots \\(least-squares means\\), so a treatment neither gains nor loses from the block it is missing in\\." =
+    "ค่าเฉลี่ยปรับตามแปลงที่หายไปแล้ว (least-squares means) กรรมวิธีจึงไม่ได้เปรียบหรือเสียเปรียบจากบล็อกที่ขาดข้อมูล",
 
   # ---- analysis of variance ----
   "Choose at least one treatment factor\\." = "โปรดเลือกปัจจัยกรรมวิธีอย่างน้อย 1 ปัจจัย",
@@ -90,8 +105,8 @@ msg_th_rules <- c(
   "A split plot in CRD needs a replication column \\(the number of each main plot within its level of the main-plot factor\\)\\." =
     "split plot ใน CRD ต้องมีคอลัมน์ซ้ำ (หมายเลขของแปลงหลักแต่ละแปลงภายในระดับของปัจจัยแปลงหลัก)",
   "A split-plot analysis needs a block \\(replication\\) column\\." = "การวิเคราะห์ split plot ต้องมีคอลัมน์บล็อก (ซ้ำ)",
-  "The response has (\\d+) missing value\\(s\\); the split-plot analysis needs a complete, balanced layout\\. Remove or fill them in and try again\\." =
-    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า การวิเคราะห์ split plot ต้องมีข้อมูลครบและสมดุล โปรดตัดแถวนั้นออกหรือเติมค่าแล้วลองใหม่",
+  "The response has (\\d+) missing value\\(s\\) \\((.*?)\\); the split-plot analysis needs a complete, balanced layout\\. Remove or fill them in and try again\\." =
+    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า (\\2) การวิเคราะห์ split plot ต้องมีข้อมูลครบและสมดุล โปรดตัดแถวนั้นออกหรือเติมค่าแล้วลองใหม่",
   "The layout is not complete and balanced: each (.+?) combination must appear exactly once\\." = "ผังข้อมูลไม่ครบหรือไม่สมดุล: แต่ละชุด \\1 ต้องมีข้อมูลพอดี 1 แถว",
   "Could not fit this split-plot model\\." = "ฟิตโมเดล split plot นี้ไม่ได้",
 
@@ -111,8 +126,8 @@ msg_th_rules <- c(
   "A repeated-measures analysis in CRD needs a plot column \\(the number of each plot within its treatment: 1, 2, 3, \\.\\.\\.\\)\\." =
     "การวิเคราะห์วัดซ้ำใน CRD ต้องมีคอลัมน์แปลง (หมายเลขแปลงภายในแต่ละกรรมวิธี: 1, 2, 3, ...)",
   "A repeated-measures analysis in RCBD needs a block \\(replication\\) column\\." = "การวิเคราะห์วัดซ้ำใน RCBD ต้องมีคอลัมน์บล็อก (ซ้ำ)",
-  "The response has (\\d+) missing value\\(s\\); the repeated-measures analysis needs every plot measured at every time\\. Remove the plots with missing values or fill them in and try again\\." =
-    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า การวิเคราะห์วัดซ้ำต้องมีข้อมูลของทุกแปลงในทุกครั้งที่วัด โปรดตัดแปลงที่มีค่าที่หายไปออกหรือเติมค่าแล้วลองใหม่",
+  "The response has (\\d+) missing value\\(s\\) \\((.*?)\\); the repeated-measures analysis needs every plot measured at every time\\. Remove the plots with missing values or fill them in and try again\\." =
+    "ผลตอบสนองมีค่าที่หายไป \\1 ค่า (\\2) การวิเคราะห์วัดซ้ำต้องมีข้อมูลของทุกแปลงในทุกครั้งที่วัด โปรดตัดแปลงที่มีค่าที่หายไปออกหรือเติมค่าแล้วลองใหม่",
   "The time factor needs at least two times\\." = "ปัจจัยเวลาต้องมีอย่างน้อย 2 ครั้ง",
   "The layout is not complete: each plot \\((.+?)\\) must have exactly one value at each level of (.+?)\\.(?= |$)" = "ผังข้อมูลไม่ครบ: แต่ละแปลง (\\1) ต้องมีค่าพอดี 1 ค่าในแต่ละระดับของ \\2",
 
@@ -177,7 +192,87 @@ msg_th_rules <- c(
   "Welch's ANOVA needs exactly one treatment factor\\." = "Welch's ANOVA ต้องมีปัจจัยกรรมวิธี 1 ปัจจัยพอดี",
   "Welch's ANOVA needs at least two observations of every treatment\\." = "Welch's ANOVA ต้องมีข้อมูลอย่างน้อย 2 ค่าในทุกกรรมวิธี",
 
+  "Every value of (.*?) is the same, so its variance is zero and Welch's ANOVA cannot be computed\\." = "กรรมวิธี \\1 มีค่าเท่ากันทุกแปลง ความแปรปรวนเป็นศูนย์ จึงคำนวณ Welch's ANOVA ไม่ได้",
+  "After trimming, every value of (.*?) is the same, so its variance is zero and the trimmed-means comparison cannot be computed\\." = "หลังตัดปลายแล้ว กรรมวิธี \\1 มีค่าเท่ากันทุกค่า ความแปรปรวนเป็นศูนย์ จึงเปรียบเทียบค่าเฉลี่ยตัดปลายไม่ได้",
+  "The standard ANOVA or the rank-based test can be used\\." = "ใช้ ANOVA มาตรฐานหรือการทดสอบแบบอันดับแทนได้",
+  "After trimming, all the values are the same, so the variance is zero and the trimmed-means test cannot be computed\\. The Wilcoxon test can be used\\." = "หลังตัดปลายแล้วทุกค่าเท่ากัน ความแปรปรวนเป็นศูนย์ จึงทดสอบค่าเฉลี่ยตัดปลายไม่ได้ ใช้ Wilcoxon test แทนได้",
+  "No correlation could be computed: no two variables have at least 3 rows with both values present \\(and varying\\)\\." = "คำนวณสหสัมพันธ์ไม่ได้ เพราะไม่มีตัวแปรคู่ใดที่มีข้อมูลครบทั้งสองค่าอย่างน้อย 3 แถว (และมีค่าต่างกัน)",
+  "The model fits the data perfectly, so the tests mean nothing; check that no predictor was computed from the response \\(or is the response in another unit\\)\\." = "สมการพอดีกับข้อมูลทุกจุด ผลทดสอบจึงไม่มีความหมาย โปรดตรวจว่าตัวแปรอิสระไม่ได้คำนวณมาจากตัวแปรตาม (หรือเป็นค่าเดียวกันคนละหน่วย)",
+
+  # ---- advice on the method (star_recommend.R) ----
+  "Clear violation: another method is advised" = "ไม่เป็นไปตามข้อตกลงเบื้องต้นชัดเจน: แนะนำให้พิจารณาวิธีอื่น",
+  "Mild departure: the analysis is robust" = "คลาดเคลื่อนเล็กน้อย: ผลการวิเคราะห์ยังใช้ได้",
+  "Assumptions met" = "เป็นไปตามข้อตกลงเบื้องต้น",
+  "^To compare ranks or medians \\(common practice\\)" = "ต้องการเปรียบเทียบอันดับหรือมัธยฐาน (ใช้กันทั่วไป)",
+  "^To compare means without relying on the normal curve" = "ต้องการเปรียบเทียบค่าเฉลี่ยโดยไม่อาศัยการแจกแจงปกติ",
+  "^You are using (.*), a recommended method; the choice remains yours\\." = "คุณกำลังใช้ \\1 ซึ่งเป็นวิธีที่แนะนำ การตัดสินใจเป็นของคุณ",
+  "^You chose to continue with (.*)\\.$" = "คุณเลือกใช้ \\1 ต่อ",
+  "^Advice only: the analyst decides which method to report\\." = "เป็นเพียงคำแนะนำ ผู้วิเคราะห์เป็นผู้ตัดสินใจว่าจะรายงานด้วยวิธีใด",
+  "The residuals depart from a normal distribution \\(Shapiro-Wilk p (.*?)\\), which can make the F test and letters unreliable\\." = "residual ไม่เป็นการแจกแจงปกติ (Shapiro-Wilk p \\1) F test และตัวอักษรจึงอาจเชื่อถือไม่ได้",
+  "Skewness = (-?[0-9.]+), excess kurtosis = (-?[0-9.]+)\\.(?= |$)" = "ความเบ้ = \\1, ความโด่งส่วนเกิน = \\2",
+  "(\\d+) outlier\\(s\\) \\(\\|studentized residual\\| > 3\\); without them the residuals look normal \\(p (.*?)\\)\\." = "มีค่าผิดปกติ \\1 ค่า (|studentized residual| > 3) ถ้าไม่นับค่าเหล่านี้ residual ดูเป็นการแจกแจงปกติ (p \\2)",
+  "(\\d+) outlier\\(s\\) \\(\\|studentized residual\\| > 3\\)\\." = "มีค่าผิดปกติ \\1 ค่า (|studentized residual| > 3)",
+  "Check the flagged value\\(s\\) on the Outliers & assumptions tab for a data-entry or measurement error first\\." = "ตรวจค่าที่ถูกทำเครื่องหมายในแท็บ Outliers & assumptions ก่อนว่าพิมพ์หรือวัดผิดหรือไม่",
+  "A log or square-root transformation \\(Advanced options\\) may also make the residuals normal\\." = "การแปลงข้อมูลแบบ log หรือรากที่สอง (ใน Advanced options) อาจช่วยให้ residual เป็นการแจกแจงปกติ",
+  "With (\\d+) (?:per treatment|values(?: in the smaller group)?), trimmed means and bootstrap intervals are rough; treat them with care\\." = "มีข้อมูลเพียง \\1 ค่าต่อกลุ่ม ค่าเฉลี่ยตัดปลายและช่วงความเชื่อมั่นแบบ bootstrap จึงหยาบ ควรใช้ด้วยความระมัดระวัง",
+  "If the values are genuine, choose by what you want to report: the (\\S+) test \\(rank-based\\)\\." = "ถ้าค่าถูกต้องแล้ว เลือกตามสิ่งที่ต้องการรายงาน: ใช้ \\1 test (แบบอันดับ)",
+  "If the values are genuine, choose by what you want to report:" = "ถ้าค่าถูกต้องแล้ว เลือกตามสิ่งที่ต้องการรายงาน:",
+  "Residuals are consistent with a normal distribution \\(Shapiro-Wilk p (.*?)\\)\\." = "residual สอดคล้องกับการแจกแจงปกติ (Shapiro-Wilk p \\1)",
+  "The residuals depart from normal \\(Shapiro-Wilk p (.*?)\\), but with (\\d+) or more per treatment and a moderate shape \\((.*?)\\) the means-based analysis is robust \\(central limit theorem\\)\\." =
+    "residual ไม่เป็นการแจกแจงปกติ (Shapiro-Wilk p \\1) แต่มีข้อมูลตั้งแต่ \\2 ค่าต่อกรรมวิธีและรูปร่างไม่เบี่ยงเบนมาก การวิเคราะห์ค่าเฉลี่ยจึงยังใช้ได้ (central limit theorem)",
+  "The variances differ among the treatments \\((.*?)\\)\\." = "ความแปรปรวนของกรรมวิธีต่างกัน (\\1)",
+  "The variances look similar \\((.*?)\\)\\." = "ความแปรปรวนใกล้เคียงกัน (\\1)",
+  "The variances differ \\((.*?)\\)\\." = "ความแปรปรวนต่างกัน (\\1)",
+  "largest/smallest variance = " = "ความแปรปรวนมากสุด/น้อยสุด = ",
+  "The numbers of observations differ among the treatments\\." = "จำนวนข้อมูลของแต่ละกรรมวิธีไม่เท่ากัน",
+  "With (\\d+) (?:observations per treatment|values(?: in the smaller group)?) the normality test has little power, so also look at the (?:residual )?plot\\." = "มีข้อมูลเพียง \\1 ค่าต่อกลุ่ม การทดสอบการแจกแจงปกติจึงมีอำนาจต่ำ ควรดูกราฟประกอบด้วย",
+  "Welch's ANOVA does not assume equal variances, which the standard F test needs, especially when the group sizes are unequal\\. Its means are compared with the Games-Howell test\\." =
+    "Welch's ANOVA ไม่ต้องอาศัยความแปรปรวนที่เท่ากันเหมือน F test มาตรฐาน ซึ่งสำคัญมากเมื่อจำนวนซ้ำไม่เท่ากัน และเปรียบเทียบค่าเฉลี่ยด้วย Games-Howell test",
+  "The (?:standard )?ANOVA suits these data\\." = "ANOVA มาตรฐานเหมาะกับข้อมูลนี้",
+  "The t-test suits these data\\." = "t-test เหมาะกับข้อมูลนี้",
+  "There is no Welch version for blocks\\. A transformation \\(Advanced options\\) often makes the variances equal(?:, for example log for yields or counts)?; otherwise the Friedman test \\(rank-based\\) can be used\\." =
+    "Welch's ANOVA ใช้กับแผนที่มีบล็อกไม่ได้ การแปลงข้อมูล (ใน Advanced options) มักช่วยให้ความแปรปรวนเท่ากันขึ้น หรือใช้ Friedman test (แบบอันดับ) แทนได้",
+  "The variances differ only moderately with equal group sizes, which the ANOVA tolerates; the ANOVA can be used\\." = "ความแปรปรวนต่างกันไม่มากและจำนวนซ้ำเท่ากัน ANOVA ยังใช้ได้",
+  "The (differences|values)(?: of (.+?))? depart from a normal distribution \\(Shapiro-Wilk p (.*?)\\)\\." = "ข้อมูล \\2 ไม่เป็นการแจกแจงปกติ (Shapiro-Wilk p \\3)",
+  "(\\d+) value\\(s\\) lie beyond ([0-9.]+) x IQR(?: \\(extreme\\))?\\." = "มี \\1 ค่าอยู่นอกช่วง \\2 เท่าของ IQR",
+  "Check the values beyond the quartiles for errors first\\." = "ตรวจค่าที่อยู่นอกช่วงก่อนว่าพิมพ์หรือวัดผิดหรือไม่",
+  "The data depart from normal, but with (\\d+) or more values per group and a moderate shape the t-test is robust \\(central limit theorem\\)\\." = "ข้อมูลไม่เป็นการแจกแจงปกติ แต่มีตั้งแต่ \\1 ค่าต่อกลุ่มและรูปร่างไม่เบี่ยงเบนมาก t-test จึงยังใช้ได้ (central limit theorem)",
+  "The data are consistent with a normal distribution\\." = "ข้อมูลสอดคล้องกับการแจกแจงปกติ",
+  "The pooled \\(Student's\\) t-test is chosen\\." = "คุณเลือก t-test แบบรวมความแปรปรวน (Student's)",
+  "The group sizes differ\\." = "จำนวนข้อมูลของสองกลุ่มไม่เท่ากัน",
+  "Welch's t-test does not assume equal variances, which the pooled test needs, especially when the group sizes are unequal; it gives almost the same result when the variances are equal\\." =
+    "Welch's t-test ไม่ต้องอาศัยความแปรปรวนที่เท่ากัน ซึ่งสำคัญมากเมื่อจำนวนข้อมูลไม่เท่ากัน และให้ผลแทบเหมือนเดิมเมื่อความแปรปรวนเท่ากัน",
+
+  # ---- outliers and assumptions (star_diagnostics.R) ----
+  "^Sub plots \\(Error\\(b\\)\\): " = "แปลงย่อย (Error(b)): ",
+  "^Main plots \\(Error\\(a\\)\\): " = "แปลงหลัก (Error(a)): ",
+  "(\\d+) outlier\\(s\\) found \\(\\|studentized residual\\| > ([0-9.]+)\\): (?:row|main plot) (.*?)\\. Check for a data-entry or measurement error before deciding to remove or keep (?:it|them); (?:re-run the analysis|fit the model) with and without (?:it|them) to see whether the conclusions change\\." =
+    "พบค่าผิดปกติ \\1 ค่า (|studentized residual| > \\2): แถวหรือแปลงที่ \\3 ตรวจก่อนว่าพิมพ์หรือวัดผิดหรือไม่ แล้วลองวิเคราะห์ทั้งแบบมีและไม่มีค่านี้ว่าข้อสรุปเปลี่ยนไหม",
+  "No outliers found \\(no \\|studentized residual\\| > ([0-9.]+)\\)\\." = "ไม่พบค่าผิดปกติ (ไม่มี |studentized residual| > \\1)",
+  "(\\d+) (?:observation|main plot)\\(s\\) are suspect \\(\\|studentized residual\\| between ([0-9.]+) and ([0-9.]+)\\); see the table\\." = "มี \\1 ค่าที่น่าสงสัย (|studentized residual| ระหว่าง \\2 ถึง \\3) ดูในตาราง",
+  "(\\d+) (?:observation|main plot)\\(s\\) have a large Cook's distance \\(> 4/n\\) but are not outliers; they influence the fit more than most\\." = "มี \\1 ค่าที่ Cook's distance สูง (> 4/n) แต่ไม่ใช่ค่าผิดปกติ ค่าเหล่านี้มีอิทธิพลต่อผลมากกว่าค่าอื่น",
+  "Residuals depart from normality \\(Shapiro-Wilk p (.*?)\\); this may be caused by the outlier\\(s\\)\\." = "residual ไม่เป็นการแจกแจงปกติ (Shapiro-Wilk p \\1) ซึ่งอาจเกิดจากค่าผิดปกติ",
+  "Residuals depart from normality \\(Shapiro-Wilk p (.*?)\\)\\." = "residual ไม่เป็นการแจกแจงปกติ (Shapiro-Wilk p \\1)",
+  "Consider a transformation \\(log, square root\\) or a non-parametric test\\." = "ลองแปลงข้อมูล (log, รากที่สอง) หรือใช้การทดสอบแบบไม่อิงพารามิเตอร์",
+  "Consider a transformation \\(log, square root\\)\\." = "ลองแปลงข้อมูล (log, รากที่สอง)",
+  "Variances are similar across treatments \\(Levene p (.*?)\\)\\." = "ความแปรปรวนของแต่ละกรรมวิธีใกล้เคียงกัน (Levene p \\1)",
+  "Variances differ across treatments \\(Levene p (.*?)\\)\\. The F test and mean comparisons may be unreliable; consider a transformation or a Welch/non-parametric analysis\\." =
+    "ความแปรปรวนของแต่ละกรรมวิธีต่างกัน (Levene p \\1) F test และการเปรียบเทียบค่าเฉลี่ยอาจเชื่อถือไม่ได้ ลองแปลงข้อมูล หรือใช้ Welch หรือวิธีแบบอันดับ",
+  "The spread of the residuals is constant \\(Breusch-Pagan p (.*?)\\)\\." = "การกระจายของ residual สม่ำเสมอ (Breusch-Pagan p \\1)",
+  "(\\d+) observation\\(s\\) have high leverage \\(unusual predictor values\\); they pull the fitted model towards themselves\\." = "มี \\1 ค่าที่ leverage สูง (ค่าตัวแปรอิสระต่างจากค่าอื่นมาก) ค่าเหล่านี้ดึงเส้นสมการเข้าหาตัวเอง",
+  "The spread of the residuals changes with the fitted value \\(Breusch-Pagan p (.*?)\\); standard errors and p values may be unreliable\\. Consider a transformation of the response\\." = "การกระจายของ residual เปลี่ยนตามค่าทำนาย (Breusch-Pagan p \\1) ค่า SE และ p อาจเชื่อถือไม่ได้ ลองแปลงข้อมูลตัวแปรตาม",
+  "Some assumption tests could not be computed \\(too few observations per treatment\\)\\." = "คำนวณการทดสอบบางอย่างไม่ได้ (ข้อมูลต่อกรรมวิธีน้อยเกินไป)",
+  "Error\\(a\\) has (?:only )?(\\d+) df, (?:so these checks have little power; look at the residual plot as well|too few to check the main plots)\\." = "Error(a) มีเพียง \\1 df การตรวจแปลงหลักจึงมีอำนาจต่ำหรือทำไม่ได้ ควรดูกราฟ residual ประกอบ",
+
+  "Nothing was analysed: upload a file or choose the variables on the left first, then press Run again\\." = "ยังไม่ได้วิเคราะห์: อัปโหลดไฟล์หรือเลือกตัวแปรในแถบซ้ายให้ครบก่อน แล้วกด Run อีกครั้ง",
+  "^Choose two groups to compare\\." = "เลือกสองกลุ่มที่ต้องการเปรียบเทียบ",
+  "^Choose two different columns for the two measurements\\." = "เลือกคอลัมน์ของการวัดสองครั้งให้ต่างกัน",
+  "^Enter the test value\\." = "ใส่ค่าที่ต้องการทดสอบ",
+
   # ---- prefixes the screens put before an engine message ----
+  "^Could not read the file: " = "อ่านไฟล์ไม่ได้: ",
+  "\\brow (\\d+): (?:empty)" = "แถว \\1: ว่าง",
+  "\\brow (\\d+): '" = "แถว \\1: '",
   "^Welch's ANOVA could not be run: " = "วิเคราะห์ Welch's ANOVA ไม่ได้: ",
   "^The trimmed-means comparison could not be run: " = "เปรียบเทียบค่าเฉลี่ยตัดปลายไม่ได้: ",
   "^The rank-based test could not be run: " = "ทดสอบแบบอันดับไม่ได้: ",
