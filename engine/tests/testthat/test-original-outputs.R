@@ -3,10 +3,12 @@
 #  - runs of whitespace (column widths)
 #  - numbers rounded to 3 significant digits (R changed the last digits of the Shapiro-Wilk algorithm)
 #  - two cosmetic changes in R's own printing (prcomp headings, a row name from t.test)
+#  - curly quotes, which R prints in the legend of the significance codes on Linux
 source("cases.R")
 star_case_setup()
 
 normalise <- function(x) {
+  x <- gsub("[\u2018\u2019]", "'", x)
   x <- gsub("[[:space:]]+", " ", x)
   x <- sub("^ ", "", sub(" $", "", x))
   x <- sub("^Standard deviations [(]1, [.][.], p=4[)]:", "Standard deviations:", x)
