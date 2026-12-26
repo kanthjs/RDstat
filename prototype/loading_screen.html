@@ -64,17 +64,28 @@
   @media (prefers-reduced-motion: reduce) {
     #rd-loading .rd-fill, #rd-loading .rd-steps li.rd-now .rd-ic { animation: none; }
   }
+  #rd-loading .rd-blocked { display: none; text-align: left; background: #FFF4E5; border: 1px solid #E0A030; border-radius: 8px;
+    padding: 12px 14px; margin: 14px 0; font-size: 15px; color: #5A3B00; }
+  #rd-loading .rd-blocked input { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 6px 8px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; }
+  #rd-loading.rd-stopped .rd-fill { background: #bbb; animation: none; }
 </style>
 <div id="rd-loading" role="status" aria-live="polite">
   <div class="rd-card">
     <div class="rd-name">RDstat</div>
-    <div class="rd-title">กำลังโหลดโปรแกรม กรุณารอสักครู่…</div>
-    <div class="rd-sub">Loading, please wait…</div>
+    <div class="rd-title" id="rd-title">กำลังโหลดโปรแกรม กรุณารอสักครู่…</div>
+    <div class="rd-sub" id="rd-sub">Loading, please wait…</div>
     <div class="rd-bar" role="progressbar" aria-label="ความคืบหน้าโดยประมาณ" aria-valuemin="0" aria-valuemax="100"
          aria-valuenow="0" id="rd-bar"><div class="rd-fill" id="rd-fill"></div></div>
     <div class="rd-nums">
       <span>ผ่านไป <span id="rd-sec">0</span> วินาที</span>
       <span id="rd-left"></span>
+    </div>
+    <div class="rd-blocked" id="rd-blocked" role="alert">
+      <b>เบราว์เซอร์นี้ปิดกั้นส่วนที่โปรแกรมต้องใช้ (service worker)</b><br>
+      มักเกิดเมื่อเปิดในหน้าต่างเบราว์เซอร์ที่อยู่ในโปรแกรมอื่น (เช่น Claude, LINE, Facebook) หรือในโหมดส่วนตัว
+      ให้คัดลอกที่อยู่ด้านล่างไปเปิดใน <b>Chrome</b> หรือ <b>Edge</b><br>
+      <span lang="en">This browser blocks a part RDstat needs. Please open this address in Chrome or Edge:</span>
+      <input id="rd-url" readonly aria-label="ที่อยู่เว็บ" onclick="this.select()">
     </div>
     <ul class="rd-steps">
       <li id="rd-s1" class="rd-now"><span class="rd-ic"></span>เปิดหน้าเว็บ</li>
@@ -145,6 +156,34 @@
         setTimeout(function () { box.remove(); }, 400);
       }, ok ? 300 : 0);
     }
+
+    // Shinylive passes the app's pages through a service worker. A browser that does not allow one (a browser pane inside
+    // another program, some private windows) downloads R and then stops without a word, so the page says so instead of
+    // counting on. `sure` is false while the worker may only be slow to arrive: the notice goes away if it does.
+    var stopped = false;
+    function blocked(show, sure) {
+      $("rd-blocked").style.display = show ? "block" : "none";
+      if (show) $("rd-url").value = location.href;
+      if (!sure) return;
+      stopped = true; clearInterval(timer);
+      box.classList.add("rd-stopped");
+      $("rd-title").textContent = "เปิดโปรแกรมในเบราว์เซอร์นี้ไม่ได้";
+      $("rd-sub").textContent = "RDstat cannot run in this browser";
+      $("rd-left").textContent = ""; $("rd-slow").style.display = "none";
+      for (var i = 1; i <= 3; i++) $("rd-s" + i).className = i === 1 ? "rd-ok" : "";
+    }
+    window.addEventListener("error", function (e) {
+      if (!stopped && /ServiceWorker controller was not found/.test(e.message || "")) blocked(true, true);
+    });
+    setTimeout(function () {
+      if (!("serviceWorker" in navigator)) return blocked(true, true);
+      if (navigator.serviceWorker.controller) return;
+      navigator.serviceWorker.getRegistration().catch(function () {}).then(function (reg) {
+        if (reg || stopped) return;
+        blocked(true, false);
+        navigator.serviceWorker.addEventListener("controllerchange", function () { if (!stopped) blocked(false, false); });
+      });
+    }, 15000);
 
     var timer = setInterval(function () {
       var now = Date.now(), s = Math.floor((now - start) / 1000);
