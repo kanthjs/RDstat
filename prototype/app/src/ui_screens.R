@@ -13,7 +13,7 @@ corr_ui <- sidebarLayout(
   mainPanel(
     uiOutput("corr_msg"),
     div(id = "corr_out", tabsetPanel(
-      tabPanel("Results", br(), stale_dim(uiOutput("corr_results_ui")), br(), stale_dim(conditionalPanel("input.go_corr > 0", downloadButton("dl_corr_xlsx", "Download Excel (.xlsx)")))),
+      tabPanel("Results", br(), download_bar("go_corr", downloadButton("dl_corr_xlsx", "Download Excel (.xlsx)")), stale_dim(uiOutput("corr_results_ui"))),
       tabPanel("Data", br(), uiOutput("corr_data_ui")),
       tabPanel("Plot", br(), stale_dim(uiOutput("corr_view_picker")), plot_labels_ui("corr"), plot_style_ui("corr"), plot_live_ui("corr_plot", "corr"), plot_export_ui("corr"))))))
 
@@ -31,7 +31,7 @@ reg_ui <- sidebarLayout(
   mainPanel(
     uiOutput("reg_msg"),
     div(id = "reg_out", tabsetPanel(
-      tabPanel("Results", br(), stale_dim(uiOutput("reg_results_ui")), br(), stale_dim(conditionalPanel("input.go_reg > 0", downloadButton("dl_reg_xlsx", "Download Excel (.xlsx)")))),
+      tabPanel("Results", br(), download_bar("go_reg", downloadButton("dl_reg_xlsx", "Download Excel (.xlsx)")), stale_dim(uiOutput("reg_results_ui"))),
       tabPanel("Data", br(), uiOutput("reg_data_ui")),
       tabPanel("Plot", br(), plot_labels_ui("reg"), plot_style_ui("reg"), plot_live_ui("reg_plot", "reg"), plot_export_ui("reg")),
       tabPanel("Outliers & assumptions", br(), stale_dim(uiOutput("reg_diag_ui")), stale_dim(plotOutput("reg_diag_plot", height = "440px"))),
@@ -66,6 +66,6 @@ tt_ui <- sidebarLayout(
   mainPanel(
     uiOutput("tt_msg"),
     div(id = "tt_out", tabsetPanel(
-      tabPanel("Results", br(), stale_dim(uiOutput("tt_results_ui")), br(), stale_dim(conditionalPanel("input.go_tt > 0", downloadButton("dl_tt_xlsx", "Download Excel (.xlsx)"), downloadButton("dl_tt_doc", "Download report (Word)")))),
+      tabPanel("Results", br(), download_bar("go_tt", downloadButton("dl_tt_xlsx", "Download Excel (.xlsx)"), downloadButton("dl_tt_doc", "Download report (Word)")), stale_dim(uiOutput("tt_results_ui"))),
       tabPanel("Data", br(), uiOutput("tt_data_ui")),
       tabPanel("Plot", br(), plot_labels_ui("tt"), plot_style_ui("tt"), plot_live_ui("tt_plot", "tt"), plot_export_ui("tt"))))))

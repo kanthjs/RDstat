@@ -37,13 +37,13 @@
         stat("Model p value", fmt_p(r$p_model), sprintf("F(%d, %d) = %.2f", r$fit$df1, r$fit$df2, r$fit$f)),
         stat("RMSE", fmt_sig(r$fit$rmse), sprintf("CV = %.1f%%", r$fit$cv)),
         stat("Observations", r$fit$n)),
+      thai_card(thai_summary_reg(r), "cp_reg_th"),
       result_card("Fitted model", div(class = "equation", r$equation),
         if (!is.null(r$optimum)) p(class = "text-muted small mb-0", sprintf("Stationary point of the curve: %s = %s, fitted %s = %s (a %s%s).", r$predictors, fmt_sig(r$optimum$x), r$response,
                                                                       fmt_sig(r$optimum$y), r$optimum$type, if (r$optimum$inside) "" else "; outside the range of the data"))),
       result_card("Model fit", html_table(tb$fit)),
       result_card("Analysis of variance", html_table(tb$anova), copy = "cp_reg_anova", copy_label = "Copy table"),
       result_card("Parameter estimates", html_table(tb$coef), copy = "cp_reg_coef", copy_label = "Copy table"),
-      thai_card(thai_summary_reg(r), "cp_reg_th"),
       result_card("APA-style report", p(r$apa), copy = "cp_reg_apa"),
       code_card(reg_script(), "cp_reg_script"))
   })

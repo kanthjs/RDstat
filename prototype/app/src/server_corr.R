@@ -30,12 +30,12 @@
         stat("Strongest pair", sprintf("%s = %.3f", r$symbol, best$r), paste(best$Variable1, "and", best$Variable2)),
         stat("Method", r$method_name, if (r$adjust != "none") paste(r$adjust, "adjusted p values")),
         stat("Observations per pair", if (min(r$pairs$N) == max(r$pairs$N)) min(r$pairs$N) else paste(min(r$pairs$N), "to", max(r$pairs$N)))),
+      thai_card(thai_summary_corr(r), "cp_corr_th"),
       result_card("Correlation matrix", html_table(tb$matrix),
         p(class = "text-muted small mb-0", sprintf("%s coefficient. * p < %s, ** p < 0.01, *** p < 0.001%s.", r$method_name, format(r$alpha),
                                                   if (r$adjust != "none") paste0(" (", r$adjust, "-adjusted)") else "")),
         copy = "cp_corr_matrix", copy_label = "Copy table"),
       result_card("All pairs", html_table(tb$pairs), copy = "cp_corr_pairs", copy_label = "Copy table"),
-      thai_card(thai_summary_corr(r), "cp_corr_th"),
       result_card("APA-style report", lapply(r$apa, p), copy = "cp_corr_apa"),
       code_card(corr_script(), "cp_corr_script"))
   })

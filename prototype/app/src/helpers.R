@@ -438,6 +438,8 @@ code_card <- function(code, copy, missing = NULL) tags$details(class = "code-car
 # settings changed after the last run: the results on the screen no longer match the controls
 # outputs that show results; greyed out and made inert (no clicks, copying or downloading) while the results are stale
 stale_dim <- function(tag) tagAppendAttributes(tag, class = "stale-dim")
+# the download buttons above the results, so they are found without scrolling past every table; shown after a run
+download_bar <- function(go, ...) stale_dim(conditionalPanel(sprintf("input.%s > 0", go), ...))
 stale_js <- "
 Shiny.addCustomMessageHandler('stale', function(msg) {
   var el = document.getElementById(msg.id); if (!el) return;
