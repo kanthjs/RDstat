@@ -50,7 +50,7 @@ star_other_sheets <- function(path) {
   tryCatch({
     sh <- readxl::excel_sheets(path)
     if (length(sh) < 2) return(character())
-    has_data <- vapply(utils::head(sh[-1], 10), \(s) nrow(suppressMessages(readxl::read_excel(path, sheet = s, col_names = FALSE, n_max = 2, .name_repair = "minimal"))) > 0, NA)
+    has_data <- vapply(sh[-1], \(s) nrow(suppressMessages(readxl::read_excel(path, sheet = s, col_names = FALSE, n_max = 2, .name_repair = "minimal"))) > 0, NA)
     if (!any(has_data)) return(character())
     sprintf("Only the first sheet (%s) was read; the file also has data on: %s.", sh[1], paste(sh[-1][has_data], collapse = ", "))
   }, error = function(e) character())

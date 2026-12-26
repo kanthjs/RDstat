@@ -119,3 +119,16 @@ test_that("in CRD, plots numbered through the whole trial give the same results 
   expect_equal(a$anova, b$anova)
   expect_error(star_splitplot(l, "y", "trt", "day", block = "pot", design = "SplitRCBD"), "not complete")
 })
+
+test_that("data on any other sheet of a workbook is named, also beyond the tenth", {
+  skip_if_not_installed("writexl"); skip_if_not_installed("readxl")
+  d <- data.frame(Trt = rep(c("a", "b"), 3), Y = c(1, 2, 1.5, 2.5, 1.2, 2.2)); empty <- data.frame()
+  note <- function(with_data) {
+    sheets <- c(list(S1 = d), setNames(lapply(2:14, function(i) if (i %in% with_data) d else empty), paste0("S", 2:14)))
+    f <- tempfile(fileext = ".xlsx"); on.exit(unlink(f)); writexl::write_xlsx(sheets, f)
+    star_other_sheets(f)
+  }
+  expect_match(note(14), "also has data on: S14.", fixed = TRUE)
+  expect_match(note(c(2, 13)), "also has data on: S2, S13.", fixed = TRUE)
+  expect_length(note(integer()), 0)
+})
