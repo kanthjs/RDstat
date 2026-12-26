@@ -55,8 +55,18 @@ for (k in names(results)) {
   if (length(a) != 1 || is.na(b)) stop("No marks for '", k, "' in the guide.")
   txt <- c(txt[seq_len(a)], enc2utf8(unlist(results[[k]]())), txt[b:length(txt)])
 }
+# The same text, but for one unit in the last decimal: a value halfway between two roundings (1,626,827.875) goes up on one
+# computer and down on another. Whole numbers (degrees of freedom), letters and words must be identical.
+same_line <- function(x, y) {
+  if (identical(x, y)) return(TRUE)
+  dec <- "[0-9][0-9,]*[.][0-9]+"
+  if (!identical(gsub(dec, "#", x), gsub(dec, "#", y))) return(FALSE)
+  a <- regmatches(x, gregexpr(dec, x))[[1]]; b <- regmatches(y, gregexpr(dec, y))[[1]]
+  places <- function(v) nchar(sub(".*[.]", "", v)); num <- function(v) as.numeric(gsub(",", "", v))
+  all(places(a) == places(b)) && all(abs(num(a) - num(b)) < 1.5 * 10^-places(a))
+}
 if ("--check" %in% commandArgs(TRUE)) {
-  if (!identical(txt, old)) {
+  if (length(txt) != length(old) || !all(mapply(same_line, txt, old))) {
     cat("In the guide, not from the app:", setdiff(old, txt), "From the app, not in the guide:", setdiff(txt, old), sep = "\n  ")
     stop("The results in docs/USER_GUIDE_TH.md are not those of the app: run Rscript scripts/guide_results.R", call. = FALSE)
   }
