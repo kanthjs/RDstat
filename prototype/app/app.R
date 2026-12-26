@@ -10,6 +10,7 @@ compiler::enableJIT(0)
 if (FALSE) {
   readxl::read_excel
   agricolae::LSD.test
+  AlgDesign::optBlock  # imported by webR's agricolae 1.3-7; CRAN's 1.3-8 no longer lists it, so Shinylive misses it
   lmtest::bptest
   mctest::imcdiag
   ragg::agg_png  # PNG plots drawn in R; webR's own png() draws on the browser canvas, which Brave blocks
@@ -97,6 +98,7 @@ source("src/guide_boxes.R", local = TRUE) # "what you get" boxes under each choi
 source("src/ui_screens.R", local = TRUE) # correlation, regression and t-test screens
 source("src/tt_display.R", local = TRUE) # t-test result tables
 source("src/designs.R", local = TRUE) # example datasets and design helpers
+source("src/multi_trait.R", local = TRUE) # one table for several responses
 source("src/script_gen.R", local = TRUE) # R scripts that repeat an analysis outside the app
 
 copy_js <- "
@@ -725,6 +727,7 @@ ui <- bslib::page_navbar(
                 downloadButton("dl_doc", "Download report (Word)")
               ))
             ),
+            tabPanel("All traits", br(), stale_dim(multi_trait_ui())),
             tabPanel("Data", br(), uiOutput("data_ui")),
             tabPanel(
               "Plot",
@@ -837,6 +840,7 @@ server <- function(input, output, session) {
   source("src/server_plot.R", local = TRUE) # plot style, export size, methods text
   source("src/server_aov.R", local = TRUE) # analysis of variance (also defines stale_flag)
   source("src/server_shared.R", local = TRUE) # helpers for the t-test, correlation and regression screens
+  source("src/server_multi.R", local = TRUE) # "All traits" tab of the analysis of variance
   source("src/server_tt.R", local = TRUE)
   source("src/server_corr.R", local = TRUE)
   source("src/server_reg.R", local = TRUE)

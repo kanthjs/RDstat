@@ -6,8 +6,8 @@ Problems met while splitting `app.R` and adding the "R code to repeat this analy
 
 - `prototype/app/app.R`: theme, Home / Methods / About pages, `ui`, and the `server` skeleton.
 - `prototype/app/src/`: the rest, sourced by `app.R` in a fixed order (definitions depend on earlier files).
-  - top level: `helpers.R`, `ui_components.R`, `ui_screens.R`, `tt_display.R`, `designs.R`, `script_gen.R`
-  - inside `server`, with `local = TRUE`: `server_plot.R`, `server_aov.R`, `server_shared.R`, `server_tt.R`, `server_corr.R`, `server_reg.R`, `server_feedback.R`
+  - top level: `helpers.R`, `ui_components.R`, `ui_screens.R`, `tt_display.R`, `designs.R`, `multi_trait.R` (one table for several responses), `script_gen.R`
+  - inside `server`, with `local = TRUE`: `server_plot.R`, `server_aov.R`, `server_shared.R`, `server_multi.R` ("All traits" tab), `server_tt.R`, `server_corr.R`, `server_reg.R`, `server_feedback.R`
 - Ids keep their screen prefix (`tt_`, `corr_`, `reg_`); Shiny module namespaces were not used. The UI helpers and the JS conditions (`input.go_tt > 0`) use flat ids, so namespacing would touch every id and the whole of `tests/test_server.R`. It is still possible later if a screen needs to be reused.
 
 ## Pitfalls

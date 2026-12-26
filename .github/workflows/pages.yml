@@ -24,13 +24,15 @@ jobs:
         with:
           use-public-rspm: true
       - name: Install shiny and shinylive
-        run: Rscript -e 'install.packages(c("shiny", "shinylive", "ggplot2", "writexl", "readxl", "agricolae", "lmtest", "mctest", "svglite", "lattice", "ragg"))'
+        run: Rscript -e 'install.packages(c("shiny", "shinylive", "ggplot2", "writexl", "readxl", "agricolae", "AlgDesign", "lmtest", "mctest", "svglite", "lattice", "ragg"))'
       - name: Copy engine into the app
         run: Rscript scripts/build_app.R
         env:
           STAR_APP_VERSION: 0.1.${{ github.run_number }}
       - name: Test the app (deploy stops if a test fails)
-        run: Rscript prototype/tests/test_server.R
+        run: |
+          Rscript prototype/tests/test_server.R
+          Rscript prototype/tests/test_multi_trait.R
       - name: Export Shinylive site
         run: Rscript scripts/export_site.R _site
       - uses: actions/upload-pages-artifact@v3

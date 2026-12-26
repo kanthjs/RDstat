@@ -38,6 +38,12 @@ results <- list(
   splitcrd1 = function() aov_block("SplitCRD", "splitcrd1"), split1 = function() aov_block("SplitRCBD", "split1"),
   comb_crd1 = function() aov_block("CombCRD", "comb_crd1"), comb_rcbd1 = function() aov_block("CombRCBD", "comb_rcbd1"),
   rep_crd1 = function() aov_block("RepCRD", "rep_crd1"), rep_rcbd1 = function() aov_block("RepRCBD", "rep_rcbd1"),
+  traits = function() {
+    s <- example_setup$rcbd_traits; d <- read.csv(s$file)
+    o <- list(design = "RCBD", transform = "none", trt = s$trt, blk = s$blk, test = "auto", alpha = 0.05)
+    ys <- trait_defaults(d, trait_choices(d, o), s$resp)
+    block(md(multi_trait_tables(lapply(setNames(ys, ys), function(y) fit_design(d, y, o)))$tables[[s$trt]]))
+  },
   tt_tooth = function() tt_block("tooth"), tt_sleep = function() tt_block("sleep"), tt_rice = function() tt_block("rice"),
   corr = function() { r <- star_correlation(read.csv("example_rice.csv"), c("PP", "PH", "NGL", "Yield")); block(md(corr_matrix_display(r)), "", paste0("> **สรุปผลที่แอปเขียนให้:** ", thai_summary_corr(r))) },
   reg = function() { r <- star_regression(read.csv("example_seeding.csv"), "GrainYield", "SeedingRate", degree = 2)

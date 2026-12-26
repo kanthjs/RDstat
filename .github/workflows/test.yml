@@ -38,6 +38,8 @@ jobs:
           cat server.log messy.log; test $ra -eq 0 && test $rb -eq 0
       - name: Files as typed by hand (Thai)
         run: for i in 1 2 3; do Rscript prototype/tests/test_fuzz_thai.R $i/3 & p="$p $!"; done; for x in $p; do wait $x || exit 1; done
+      - name: Test the table of several traits
+        run: Rscript prototype/tests/test_multi_trait.R
       - name: Compare with reference software
         run: Rscript prototype/tests/test_reference.R
       - name: Results in the Thai guide are those of the app
