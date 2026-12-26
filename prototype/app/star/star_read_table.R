@@ -17,6 +17,7 @@ star_read_table <- function(path, name = path) {
   notes <- character()
   raw <- if (ext %in% c("xlsx", "xlsm", "xls")) {
     cells <- star_excel_cells(path)
+    sheet_note <- star_other_sheets(path)
     # .xls (Excel 97-2003): readxl gives no merged ranges, so labels typed once over several rows are repeated by
     # star_fill_down() instead
     if (ext == "xls") cells else {
@@ -27,10 +28,12 @@ star_read_table <- function(path, name = path) {
       filled$cells
     }
   } else {
+    sheet_note <- character()
     lines <- strsplit(star_decode_text(readBin(path, "raw", file.info(path)$size)), "\r\n|\r|\n")[[1]]
     lines <- lines[nzchar(trimws(lines))]
     if (!length(lines)) stop("The file is empty.")
     sep <- star_guess_sep(lines)
+    lines <- star_plain_quotes(lines, sep)
     read <- function(f, ...) { con <- textConnection(lines, encoding = "UTF-8"); on.exit(close(con)); f(con, sep = sep, quote = "\"", comment.char = "", ...) }
     # the widest line sets the number of columns (read.table would look at the first five only, i.e. at the title)
     width <- max(read(count.fields, blank.lines.skip = TRUE), 1, na.rm = TRUE)
@@ -39,7 +42,32 @@ star_read_table <- function(path, name = path) {
       strip.white = TRUE, na.strings = c("", "NA"), fill = TRUE, encoding = "UTF-8"
     )
   }
-  star_table_from_cells(raw, notes)
+  star_table_from_cells(raw, c(sheet_note, notes))
+}
+
+## a note when an Excel file has data on more sheets than the first, which is the only one read
+star_other_sheets <- function(path) {
+  tryCatch({
+    sh <- readxl::excel_sheets(path)
+    if (length(sh) < 2) return(character())
+    has_data <- vapply(utils::head(sh[-1], 10), \(s) nrow(suppressMessages(readxl::read_excel(path, sheet = s, col_names = FALSE, n_max = 2, .name_repair = "minimal"))) > 0, NA)
+    if (!any(has_data)) return(character())
+    sprintf("Only the first sheet (%s) was read; the file also has data on: %s.", sh[1], paste(sh[-1][has_data], collapse = ", "))
+  }, error = function(e) character())
+}
+
+## A quote mark inside a cell that is not itself quoted (a 5" pot) is an ordinary character, but read.table() takes it as
+## the start of a quoted text and swallows the rows up to the next one. Such marks become the inch sign (double prime);
+## quotes around a whole cell, also one holding separators, line breaks or doubled quotes, are left alone.
+star_plain_quotes <- function(lines, sep) {
+  if (!any(grepl("\"", lines, fixed = TRUE))) return(lines)
+  s <- if (sep %in% c("|", "\t")) c("|" = "\\|", "\t" = "\t")[[sep]] else sep
+  txt <- paste(lines, collapse = "\n")
+  quoted <- gregexpr(sprintf("(?:^|(?<=[%s\n]))[ ]*\"[^\"]*+(?:\"\"[^\"]*+)*+\"[ ]*(?=[%s\n]|$)", s, s), txt, perl = TRUE)
+  rest <- regmatches(txt, quoted, invert = TRUE)[[1]]
+  if (!any(grepl("\"", rest, fixed = TRUE))) return(lines)
+  regmatches(txt, quoted, invert = TRUE) <- list(gsub("\"", "\u2033", rest, fixed = TRUE))
+  strsplit(txt, "\n", fixed = TRUE)[[1]]
 }
 
 ## the cells of the first sheet of an Excel file (.xlsx or .xls) as text, from cell A1 with blank rows and columns
@@ -184,9 +212,18 @@ star_table_from_cells <- function(raw, notes = character()) {
                               if (sum(notes_col) > 1) "s" else "", paste0("“", utils::head(txt, 3), "”", collapse = ", ")))
     nm <- nm[!notes_col]; m <- m[, !notes_col, drop = FALSE]
   }
+  # the column names typed (or pasted) again among the rows
+  again <- apply(m, 1, \(r) sum(nzchar(r)) >= 2 && all(r == nm))
+  if (any(again) && !all(again)) {
+    notes <- c(notes, sprintf("Skipped %d row(s) that repeat the column names.", sum(again)))
+    m <- m[!again, , drop = FALSE]
+  }
   # summary rows at the bottom of the table, labelled in their first filled cell
   lab <- apply(m, 1, \(r) r[nzchar(r)][1])
   is_sum <- star_is_summary_label(lab)
+  # a label on several rows as full as the plots is a treatment that happens to be called SD or Max, not a summary
+  full <- rowSums(m != "") >= stats::median(rowSums(m != ""))
+  is_sum <- is_sum & !(full & lab %in% lab[full][duplicated(lab[full])])
   n_sum <- 0L
   while (n_sum < nrow(m) && is_sum[nrow(m) - n_sum]) n_sum <- n_sum + 1L
   if (n_sum && n_sum < nrow(m)) {
@@ -214,15 +251,17 @@ star_table_from_cells <- function(raw, notes = character()) {
 
 ## labels of rows that summarise the data rather than hold a plot: Mean, Grand mean, Total, CV (%), LSD 0.05, SE,
 ## เฉลี่ย, รวม, ...
+## A word with a whole number on it (CV1, SE 2, Max3) is a variety or treatment code, except LSD, HSD and DMRT (LSD05).
 star_is_summary_label <- function(x) {
   k <- tolower(trimws(x))
+  code <- grepl("^[a-z]+[ _-]?[0-9]+$", k) & !grepl("^(lsd|hsd|dmrt)", k)
   k <- gsub("\\(.*\\)|[0-9%:=.,*]", " ", k)
   k <- trimws(gsub("\\s+", " ", k))
   words <- c("mean", "means", "average", "avg", "grand mean", "overall mean", "total", "grand total", "sum", "cv",
              "lsd", "hsd", "dmrt", "sd", "se", "sem", "s e", "s d", "std dev", "stdev", "std error", "standard error",
              "standard deviation", "min", "max", "minimum", "maximum", "f test", "f-test",
              "เฉลี่ย", "ค่าเฉลี่ย", "เฉลี่ยรวม", "ค่าเฉลี่ยรวม", "รวม", "ผลรวม", "รวมทั้งหมด")
-  !is.na(k) & k %in% words
+  !is.na(k) & k %in% words & !code
 }
 
 ## the bytes of a text file as one UTF-8 string. Decoded by hand rather than with iconv(), whose encodings

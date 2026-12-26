@@ -27,6 +27,10 @@
         stop("The variable '", nm, "' is mostly text (e.g. '", paste(utils::head(unique(as.character(raw[bad])), 3), collapse = "', '"),
              "'); choose a numeric column.", call. = FALSE)
       }
+      changed <- !is.na(v) & is.na(suppressWarnings(as.numeric(trimws(as.character(raw)))))
+      if (any(changed)) notes <- c(notes, sprintf("Variable '%s': %d text value(s) were read as numbers (e.g. '%s' -> %s).",
+                                                 nm, sum(changed), as.character(raw[changed][1]), format(v[changed][1], digits = 10)))
+      notes <- c(notes, .star_unit_note(raw, sprintf("Variable '%s'", nm)))
       if (any(bad)) notes <- c(notes, sprintf("Variable '%s': %d value(s) are not numbers and were treated as missing (e.g. '%s', row %d).",
                                              nm, sum(bad), as.character(raw[bad][1]), which(bad)[1]))
     }
@@ -83,6 +87,7 @@ star_correlation <- function(data, vars, method = c("pearson", "spearman", "kend
                            stringsAsFactors = FALSE)
   }
   pair_tab <- do.call(rbind, tab)
+  if (all(is.na(pair_tab$r))) stop("No correlation could be computed: no two variables have at least 3 rows with both values present (and varying).", call. = FALSE)
   pair_tab$PAdj <- stats::p.adjust(pair_tab$P, method = if (adjust == "none") "none" else adjust)
   pair_tab$Significant <- !is.na(pair_tab$PAdj) & pair_tab$PAdj < alpha
   pair_tab$Strength <- .star_corr_strength(pair_tab$r)

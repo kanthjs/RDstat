@@ -18,11 +18,11 @@
     tryCatch(star_regression(reg_dat(), input$reg_resp, input$reg_pred, degree = if (length(input$reg_pred) == 1) as.integer(input$reg_degree) else 1L, alpha = as.numeric(input$reg_alpha)), error = as_error)
   }) |> bindEvent(input$go_reg)
   reg_ok <- reactive({ r <- reg_res(); req(!inherits(r, "star_error")); r })
-  reg_stale <- stale_flag("go_reg", reactive(list(input$reg_src, input$reg_example, input$reg_file$name, input$reg_resp, input$reg_pred,
+  reg_stale <- stale_flag("go_reg", reactive(list(input$reg_src, input$reg_example, input$reg_file$name, input$reg_file$datapath, input$reg_resp, input$reg_pred,
                                                   input$reg_degree, input$reg_alpha)))
   output$reg_msg <- renderUI({
     if (!isTRUE(input$go_reg > 0)) return(run_hint("Run regression"))
-    r <- reg_res()
+    r <- run_result(reg_res()); if (inherits(r, "run_missing")) return(missing_note(r))
     tagList(if (reg_stale()) stale_note("go_reg"), if (inherits(r, "star_error")) error_box(r$message))
   })
   reg_tables <- reactive({ r <- reg_ok(); list(fit = reg_fit_display(r), anova = reg_anova_display(r), coef = reg_coef_display(r)) })
@@ -55,7 +55,7 @@
     if (is.null(dg)) return(div(class = "alert alert-warning", "Assumption checks could not be computed for this data."))
     tagList(
       diag_summary_cards(dg),
-      div(class = if (dg$ok) "alert alert-success" else "alert alert-warning", tags$ul(lapply(dg$messages, tags$li))),
+      div(class = if (dg$ok) "alert alert-success" else "alert alert-warning", tags$ul(lapply(dg$messages, function(m) tags$li(msg_ui(m))))),
       if (nrow(dg$outliers)) {
         o <- dg$outliers
         o[] <- lapply(o, function(v) if (is.numeric(v)) fmt_n(v, 3) else as.character(v))

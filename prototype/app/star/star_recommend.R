@@ -28,13 +28,6 @@
   c(F = a[["F value"]][1], p = a[["Pr(>F)"]][1])
 }
 
-## letters from a matrix of pairwise p values (rows and columns in the order of `lv`), highest value first
-.star_letters <- function(lv, values, p, alpha) {
-  o <- order(values, decreasing = TRUE)
-  g <- agricolae::orderPvalue(lv[o], values[o], alpha, p[o, o, drop = FALSE], console = FALSE)
-  stats::setNames(trimws(as.character(g[lv, "groups"])), lv)
-}
-
 ## Welch's one-way ANOVA (no equal-variance assumption) with Games-Howell comparisons; CRD, one treatment factor
 star_welch <- function(data, response, treatment, alpha = 0.05) {
   if (length(treatment) != 1) stop("Welch's ANOVA needs exactly one treatment factor.", call. = FALSE)
@@ -43,6 +36,9 @@ star_welch <- function(data, response, treatment, alpha = 0.05) {
   y <- d[[response]]; g <- droplevels(d[[treatment]]); lv <- levels(g)
   if (length(lv) < 2) stop("The treatment needs at least two levels.", call. = FALSE)
   if (any(table(g) < 2)) stop("Welch's ANOVA needs at least two observations of every treatment.", call. = FALSE)
+  flat <- lv[tapply(y, g, stats::var) <= 1e-20 * max(y^2)]
+  if (length(flat)) stop(sprintf("Every value of %s is the same, so its variance is zero and Welch's ANOVA cannot be computed.", paste0("'", utils::head(flat, 3), "'", collapse = ", ")),
+                         " The standard ANOVA or the rank-based test can be used.", call. = FALSE)
   ow <- stats::oneway.test(y ~ g, var.equal = FALSE)
   n <- as.numeric(table(g)); m <- as.numeric(tapply(y, g, mean)); v <- as.numeric(tapply(y, g, stats::var)); k <- length(lv)
   pairs <- utils::combn(k, 2)

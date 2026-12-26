@@ -44,7 +44,7 @@ star_ttest <- function(data, type = c("independent", "paired", "one"), response 
     d <- .star_numeric_frame(data, response)
     notes <- attr(d, "notes")
     g <- data[[group]]
-    g <- ifelse(star_is_blank(g), NA, star_squash_space(as.character(g)))
+    g <- ifelse(star_is_blank(g), NA, star_clean_label(g))
     present <- unique(g[!is.na(g)])
     lv <- star_level_order(present)
     if (is.null(levels)) {

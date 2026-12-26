@@ -58,17 +58,27 @@ thai_summary_aov <- function(r) {
   paste(out, collapse = " ")
 }
 
+# "A differs from B" in Thai for the alternative tested: a one-sided test says higher or lower, never just "different"
+th_relation <- function(alternative, sig, other, level = c("สูงกว่า", "ต่ำกว่า")) {
+  no <- if (sig) "" else "ไม่"
+  if (alternative == "two.sided") sprintf("%sแตกต่างอย่างมีนัยสำคัญทางสถิติกับ %s", no, other)
+  else sprintf("%s%s %s อย่างมีนัยสำคัญทางสถิติ (ทดสอบทางเดียว)", no, level[if (alternative == "greater") 1 else 2], other)
+}
+
 thai_summary_tt <- function(r) {
   tr <- r$test[r$chosen, ]
   sig <- r$significant
   ci <- sprintf("ช่วงความเชื่อมั่น %g%% ของผลต่าง %s ถึง %s", 100 * r$conf_level, fmt_n(tr$Lower), fmt_n(tr$Upper))
   st <- sprintf("t = %.2f, df = %s, %s", tr$t, .star_tt_df(tr$DF), th_p(tr$P))
   main <- switch(r$type,
-    independent = sprintf("ค่าเฉลี่ย %s ของ %s (%s) %sกับ %s (%s) ผลต่าง = %s (%s; %s)", r$response, r$labels[1], fmt_n(r$groups$Mean[1]),
-                          if (sig) "แตกต่างอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างอย่างมีนัยสำคัญทางสถิติ", r$labels[2], fmt_n(r$groups$Mean[2]), fmt_n(tr$Difference), st, ci),
-    paired = sprintf("ค่าเฉลี่ยของ %s (%s) และ %s (%s) %s ผลต่างเฉลี่ย = %s (%s; %s)", r$x, fmt_n(r$groups$Mean[1]), r$y, fmt_n(r$groups$Mean[2]),
+    independent = sprintf("ค่าเฉลี่ย %s ของ %s (%s) %s ผลต่าง = %s (%s; %s)", r$response, r$labels[1], fmt_n(r$groups$Mean[1]),
+                          th_relation(r$alternative, sig, sprintf("%s (%s)", r$labels[2], fmt_n(r$groups$Mean[2]))), fmt_n(tr$Difference), st, ci),
+    paired = if (r$alternative != "two.sided") sprintf("ค่าเฉลี่ยของ %s (%s) %s ผลต่างเฉลี่ย = %s (%s; %s)", r$x, fmt_n(r$groups$Mean[1]),
+                     th_relation(r$alternative, sig, sprintf("%s (%s)", r$y, fmt_n(r$groups$Mean[2]))), fmt_n(tr$Difference), st, ci)
+             else sprintf("ค่าเฉลี่ยของ %s (%s) และ %s (%s) %s ผลต่างเฉลี่ย = %s (%s; %s)", r$x, fmt_n(r$groups$Mean[1]), r$y, fmt_n(r$groups$Mean[2]),
                      if (sig) "แตกต่างกันอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างกันอย่างมีนัยสำคัญทางสถิติ", fmt_n(tr$Difference), st, ci),
-    one = sprintf("ค่าเฉลี่ย %s (%s) %sจากค่า %s (%s; %s)", r$response, fmt_n(r$groups$Mean[1]),
+    one = if (r$alternative != "two.sided") sprintf("ค่าเฉลี่ย %s (%s) %s (%s; %s)", r$response, fmt_n(r$groups$Mean[1]), th_relation(r$alternative, sig, format(r$mu)), st, ci)
+          else sprintf("ค่าเฉลี่ย %s (%s) %sจากค่า %s (%s; %s)", r$response, fmt_n(r$groups$Mean[1]),
                   if (sig) "แตกต่างอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างอย่างมีนัยสำคัญทางสถิติ", format(r$mu), st, ci))
   size <- c(negligible = "น้อยมาก", small = "เล็ก", medium = "ปานกลาง", large = "ใหญ่")[[.star_tt_effect_word(r$effect_size)]]
   paste0(main, sprintf(" ขนาดอิทธิพล Cohen's d = %.2f (%s)", r$effect_size, size))
@@ -106,7 +116,8 @@ thai_summary_tt_trim <- function(r, s) {
   z <- s$table
   sprintf("%s: ผลต่าง = %s (t = %.2f, df = %.2f, %s; ช่วงความเชื่อมั่น %g%% %s ถึง %s; bootstrap %s ถึง %s) %s",
           s$method, fmt_n(z$Estimate), z$t, z$DF, th_p(z$P), 100 * r$conf_level, fmt_n(z$Lower), fmt_n(z$Upper), fmt_n(z$BootLower), fmt_n(z$BootUpper),
-          if (s$significant) "แตกต่างอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างอย่างมีนัยสำคัญทางสถิติ")
+          if (r$alternative != "two.sided") sprintf("ผลต่าง%s", th_relation(r$alternative, s$significant, "ศูนย์", c("มากกว่า", "น้อยกว่า")))
+          else if (s$significant) "แตกต่างอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างอย่างมีนัยสำคัญทางสถิติ")
 }
 
 thai_summary_tt_np <- function(r) {
@@ -115,6 +126,12 @@ thai_summary_tt_np <- function(r) {
   ci <- if (is.na(w$Lower)) "" else sprintf(" ช่วงความเชื่อมั่น %g%% %s ถึง %s", 100 * r$conf_level, fmt_n(w$Lower), fmt_n(w$Upper))
   est <- sprintf("ค่าประมาณ Hodges-Lehmann = %s%s", fmt_n(w$Estimate), ci)
   diff <- if (sig) "แตกต่างอย่างมีนัยสำคัญทางสถิติ" else "ไม่แตกต่างอย่างมีนัยสำคัญทางสถิติ"
+  if (r$alternative != "two.sided") {
+    other <- switch(r$type, independent = sprintf("%s (มัธยฐาน %s)", r$labels[2], fmt_n(md[2])), paired = sprintf("%s (มัธยฐาน %s)", r$y, fmt_n(md[2])), one = format(r$mu))
+    return(sprintf("การทดสอบ Wilcoxon %s พบว่า %s (มัธยฐาน %s) %s (%s; %s)", if (r$type == "independent") "rank-sum (Mann-Whitney)" else "signed-rank",
+                   switch(r$type, independent = sprintf("%s ของ %s", r$response, r$labels[1]), paired = r$x, one = r$response), fmt_n(md[1]),
+                   th_relation(r$alternative, sig, other), st, est))
+  }
   switch(r$type,
     independent = sprintf("การทดสอบ Wilcoxon rank-sum (Mann-Whitney) พบว่า %s ของ %s (มัธยฐาน %s) %sกับ %s (มัธยฐาน %s) (%s; %s)",
                           r$response, r$labels[1], fmt_n(md[1]), diff, r$labels[2], fmt_n(md[2]), st, est),

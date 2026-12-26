@@ -3,6 +3,18 @@
 Changes to the RDstat web app that can affect results are marked **(results)**. The version is shown in the app's About tab and in every downloaded file.
 
 ## 0.1.0 (unreleased)
+- **(results)** Numbers in uploaded files: the way a column writes its numbers is decided from the whole column, so `0,125` in a column of decimal commas is 0.125 (it was read as 125), and Thai digits are read. Letters after a number (`22.7a`, `24.1ab`) bring a warning that the file looks like a table of means, and different units in one column (`10 kg`, `800 g`) a warning that the values were not converted.
+- **(results)** Treatments whose names look like a summary (varieties `CV1`, `SE2`) are no longer dropped as summary rows; header rows repeated inside the data are skipped, with a note; a stray quotation mark no longer swallows the rows after it; labels that look the same but are typed differently (Thai vowels in another order, invisible characters, non-breaking spaces) count as one level.
+- **(results)** Unequal replication and missing plots: the means shown are adjusted (least-squares) means, compared with their own standard errors, and the letters are built from the p value of each pair (Piepho 2004), so letters and p values no longer contradict each other. Balanced data are unchanged.
+- **(results)** The combined analysis in CRD uses type II sums of squares and adjusted means when the numbers of plots are unequal (they changed with the order of the terms), and no longer stops on some unbalanced layouts.
+- Times written with a minus sign or dash (`D-30`, `D-60`, `D-90`) are kept in the right order.
+- Plots or pots numbered through the whole trial (1-15) are accepted in a split plot in CRD and in repeated measures; they were refused as an incomplete layout.
+- An error variance that is zero apart from rounding stops with an explanation instead of giving an F value of about 1e29; a regression that fits every point exactly says so.
+- Correlation, Welch's ANOVA and trimmed means stop with a message on data they cannot analyse (constant columns, too few values) instead of an R error.
+- The advice on methods, the assumption checks and the file-reading errors are shown in Thai, with the English beneath. Pressing Run before the variables are chosen says what to do (the screen stayed blank). A new file with the same name as the last one marks the results as out of date. With random environments the treatment letters are shown when the interaction is significant. The Kind of comparison on the Two groups screen changes the built-in example to one that fits.
+- An Excel file with data on other sheets says which sheet was read and names the others.
+- The Thai guide (`docs/USER_GUIDE_TH.md`) is brought up to date and extended (t test, correlation, regression, choosing a design, what the app does to a file, common messages, writing up). The results of each example are written by `scripts/guide_results.R` from the app itself.
+- Tests: `test_server_messy.R` (messy files, unequal replication, random environments), `test_fuzz_thai.R` (36 ways of typing a file x 7 analyses: the result must be that of the clean file, or a clear message), and more comparisons with emmeans and car in `test_reference.R`.
 - Column names with spaces, brackets or Thai letters (e.g. `Yield (kg/ha)`, `ผลผลิต`) no longer stop the analysis of variance with "undefined columns selected".
 - Values with a Thai unit (`10.1 กก.`) are read as numbers.
 - The note "text values were read as numbers" appears only for values R would not read itself (decimal commas, units), not for plain numbers such as `12.0`.

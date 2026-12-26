@@ -40,6 +40,9 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
          " ", .star_layout_problem(d, c(env, block, treatment)), call. = FALSE)
   }
   y <- d[[response]]
+  if (nrow(d) == nlevels(d[[env]]) * nlevels(d[[treatment]])) {
+    stop("There are no error degrees of freedom: each treatment needs more than one plot (replication) to test differences.", call. = FALSE)
+  }
 
   bt <- \(x) paste0("`", x, "`")
   rhs <- c(bt(env), if (design == "RCBD") paste0(bt(env), ":", bt(block)), bt(treatment), paste0(bt(treatment), ":", bt(env)))
@@ -63,6 +66,20 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
   )
   anova$F[nrow(anova)] <- anova$P[nrow(anova)] <- NA_real_
   err <- anova[nrow(anova), ]
+  .star_check_error(err$SS, y)
+  # CRD with unequal numbers of plots: type II sums of squares for the environment and the treatment, as in star_aov()
+  type2 <- design == "CRD" && length(unique(as.integer(table(d[c(env, treatment)])))) > 1
+  if (type2) {
+    dev <- \(terms) stats::deviance(stats::lm(stats::as.formula(paste(bt(response), "~", paste(bt(terms), collapse = " + "))), data = d))
+    additive <- dev(c(env, treatment))
+    i <- match(c(env, treatment), anova$Source)
+    anova$SS[i] <- c(dev(treatment) - additive, dev(env) - additive)
+    anova$MS[i] <- anova$SS[i] / anova$DF[i]
+    anova$F[i] <- anova$MS[i] / err$MS
+    anova$P[i] <- stats::pf(anova$F[i], anova$DF[i], err$DF, lower.tail = FALSE)
+    data_notes <- c(data_notes, "The treatment combinations have unequal numbers of plots, so the main effects use type II sums of squares: each factor is adjusted for the other, so the order of the factors does not matter, and the sums of squares do not add up to the total.",
+                    "The means of each factor are adjusted for the other factor (least-squares means), like the F tests; the plain averages would mix the two effects. The cell means are plain averages.")
+  }
   if (design == "RCBD") {
     rep_row <- anova[anova$Source == rep_lab, ]
     anova$F[1] <- anova$MS[1] / rep_row$MS
@@ -82,7 +99,7 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
     data_notes <- c(data_notes, sprintf("With only %d environments the treatment is tested with %d error degrees of freedom (the %s x %s interaction), so the test has little power; random environments need more sites or years.",
                                         nlevels(d[[env]]), int_row$DF, treatment, env))
   }
-  anova <- rbind(anova, data.frame(Source = "Total", DF = sum(anova$DF), SS = sum(anova$SS), MS = NA_real_,
+  anova <- rbind(anova, data.frame(Source = "Total", DF = sum(anova$DF), SS = sum((y - mean(y))^2), MS = NA_real_,
                                    F = NA_real_, P = NA_real_, stringsAsFactors = FALSE))
 
   effects <- anova[match(c(treatment, env, inter_name), anova$Source), c("Source", "DF", "F", "P")]
@@ -104,6 +121,11 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
   # with random environments the treatment means over the environments are what is compared, interaction or not
   if (random) means[[treatment]] <- .star_main_means(y, d, treatment, test, dfe, mse, alpha, FALSE)$means[[treatment]]
   tests_used <- mm$tests
+  if (type2) {
+    add_fit <- stats::lm(stats::as.formula(paste(bt(response), "~", bt(env), "+", bt(treatment))), data = d)
+    means <- .star_main_adjusted(add_fit, d, y, factors, tests_used, dfe, mse, alpha, interaction_sig)
+    if (random) means[[treatment]] <- .star_main_adjusted(add_fit, d, y, treatment, tests_used, dfe, mse, alpha, FALSE)[[treatment]]
+  }
   cells <- .star_cell_means(y, d, treatment, env)
   # simple effects use the pooled error for both factors, as STAR does
   simple <- if (interaction_sig) .star_simple_effects(y, d, factors, test, setNames(rep(err$DF, 2), factors), setNames(rep(err$MS, 2), factors), alpha)
@@ -133,7 +155,7 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
       env = env, block = block, p_treatment = effects$P[1], significant = effects$Significant[1],
       interaction_significant = interaction_sig, by_env = by_env, bartlett = bartlett,
       error_terms = setNames(c(if (random) inter_name else "Error", if (design == "RCBD") rep_lab else "Error"), factors),
-      env_effect = env_effect,
+      env_effect = env_effect, ss_type = if (type2) "II" else "I", adjusted = type2,
       summary = summary_text, apa = apa, data_notes = data_notes, diagnostics = diagnostics, data = d
     ),
     class = "star_aov"
@@ -168,6 +190,10 @@ star_combined <- function(data, response, treatment, env, block = NULL, design =
     i <- match(treatment, gsub("`", "", trimws(rownames(s)), fixed = TRUE))
     e <- nrow(s)
     m <- mean(sub[[response]])
+    # an environment with one plot per treatment has no error of its own: only its mean can be given
+    if (stats::df.residual(fit) < 1) {
+      return(data.frame(Environment = lv, N = nrow(sub), Mean = m, CV = NA_real_, ErrorMS = NA_real_, ErrorDF = 0, F = NA_real_, P = NA_real_, stringsAsFactors = FALSE))
+    }
     data.frame(
       Environment = lv, N = nrow(sub), Mean = m, CV = 100 * sqrt(s$`Mean Sq`[e]) / m,
       ErrorMS = s$`Mean Sq`[e], ErrorDF = s$Df[e], F = s$`F value`[i], P = s$`Pr(>F)`[i],

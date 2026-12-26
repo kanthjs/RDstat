@@ -24,7 +24,7 @@ app_version <- local({
   c(version = get("version"), commit = get("commit"), built = get("built"))
 })
 version_label <- function() { v <- app_version; if (anyNA(v)) "development build" else sprintf("v%s (%s, built %s)", v[["version"]], v[["commit"]], v[["built"]]) }
-methods_sentence <- function(gg) sprintf("Data were analysed in R %s.%s (R Core Team). Analysis of variance used aov(), with missing plots of an RCBD estimated by least squares (Yates's method, using lm() and predict()) and environments combined following Gomez and Gomez (1984), their error variances compared with bartlett.test(); means were compared with the agricolae package (LSD, Tukey HSD, Duncan), and SE(m), SED and LSD were computed from the error mean square of each factor; Welch's ANOVA used oneway.test() with Games-Howell comparisons; trimmed means (20%%) used Yuen's test and Wilcox's heteroscedastic ANOVA with percentile bootstrap intervals; rank-based tests used kruskal() and friedman() (agricolae), with Dunn's test as an option after Kruskal-Wallis; t tests used t.test() and var.test(), with wilcox.test() as the rank-based alternative; correlations used cor.test(); regression used lm(), with variance inflation factors from imcdiag() (mctest); residual normality used the Shapiro-Wilk test; constant variance used the Breusch-Pagan test (lmtest); graphics used ggplot2 %s. See the references below.", R.version$major, R.version$minor, gg)
+methods_sentence <- function(gg) sprintf("Data were analysed in R %s.%s (R Core Team). Analysis of variance used aov(), with missing plots of an RCBD estimated by least squares (Yates's method, using lm() and predict()) and environments combined following Gomez and Gomez (1984), their error variances compared with bartlett.test(); means were compared with the agricolae package (LSD, Tukey HSD, Duncan); with unequal replication the letters come from the p value of every pair, and factors or missing plots that are unbalanced use least-squares means; and SE(m), SED and LSD were computed from the error mean square of each factor; Welch's ANOVA used oneway.test() with Games-Howell comparisons; trimmed means (20%%) used Yuen's test and Wilcox's heteroscedastic ANOVA with percentile bootstrap intervals; rank-based tests used kruskal() and friedman() (agricolae), with Dunn's test as an option after Kruskal-Wallis; t tests used t.test() and var.test(), with wilcox.test() as the rank-based alternative; correlations used cor.test(); regression used lm(), with variance inflation factors from imcdiag() (mctest); residual normality used the Shapiro-Wilk test; constant variance used the Breusch-Pagan test (lmtest); graphics used ggplot2 %s. See the references below.", R.version$major, R.version$minor, gg)
 # packages whose results or tools appear in the output; their references are built from each package's own citation()
 cited_packages <- c("agricolae", "lmtest", "mctest", "ggplot2", "readxl", "writexl")
 # what each piece of software does in the app, for the table on the Methods page: the package ("R" for base R and
@@ -107,6 +107,9 @@ error_of <- function(r, f) {
 # error mean square of its error term and its number of observations per level (harmonic mean when unequal)
 precision_of <- function(r, f) {
   e <- error_of(r, f); n <- r$means[[f]]$N
+  sed <- attr(r$means[[f]], "sed")
+  if (!is.null(sed)) # adjusted means: the average SED of the pairs
+    return(c(sem = sqrt(mean(r$means[[f]]$SE^2)), sed = sed, lsd = stats::qt(1 - r$alpha / 2, e$DF) * sed, df = e$DF))
   n <- length(n) / sum(1 / n)
   sed <- sqrt(2 * e$MS / n)
   c(sem = sqrt(e$MS / n), sed = sed, lsd = stats::qt(1 - r$alpha / 2, e$DF) * sed, df = e$DF)
@@ -129,7 +132,10 @@ agronomy_display <- function(r, f, m_df) {
 agronomy_note <- function(r) paste0("** significant at p < 0.01, * at p < 0.05, ns not significant. SE(m), SED and LSD use the error mean square that tests each factor",
                                     if (is_rep(r$design)) sprintf(" (Error(a) for %s, Error(b) for %s; those of %s assume sphericity)", r$main, r$sub, r$sub)
                                     else if (is_split(r$design)) " (Error(a) for the main plot, Error(b) for the sub plot)"
-                                    else if (identical(r$design, "CombRCBD")) sprintf(" (the pooled error for %s, %s within %s for %s)", r$treatment, r$block, r$env, r$env) else "",
+                                    else if (is_comb(r$design) && (identical(r$design, "CombRCBD") || identical(r$env_effect, "random")))
+                                      sprintf(" (%s for %s, %s for %s)", if (identical(r$env_effect, "random")) sprintf("the %s x %s interaction", r$treatment, r$env) else "the pooled error", r$treatment,
+                                              if (identical(r$design, "CombRCBD")) paste(r$block, "within", r$env) else "the pooled error", r$env) else "",
+                                    if (isTRUE(r$adjusted)) "; the means are adjusted (least-squares means), and SE(m), SED and LSD are averages over the treatments" else "",
                                     if (!is.null(r$transform)) "; they are on the transformed scale, as are the letters" else "", ".")
 
 # combined analysis: the analysis of each environment on its own, and Bartlett's test of their error variances
@@ -297,7 +303,8 @@ wide_to_long <- function(d, cols, value = "Value") {
 split_layout_check <- function(d, design, main, sub, blk) {
   if (length(unique(c(main, sub, blk))) < 3) return(div(class = "alert alert-warning small", "Choose three different columns for the main-plot factor, the sub-plot factor and the ", if (design == "SplitCRD") "replication." else "block."))
   keep <- !star_is_blank(d[[main]]) & !star_is_blank(d[[sub]]) & !star_is_blank(d[[blk]])
-  m <- star_squash_space(as.character(d[[main]][keep])); s <- star_squash_space(as.character(d[[sub]][keep])); b <- star_squash_space(as.character(d[[blk]][keep]))
+  m <- star_clean_label(d[[main]][keep]); s <- star_clean_label(d[[sub]][keep]); b <- star_clean_label(d[[blk]][keep])
+  if (design == "SplitCRD") b <- as.character(.star_plots_within(data.frame(b = b, m = m), "b", "m")$b)  # numbered through the trial: counted within each level, as the analysis does
   a <- length(unique(m)); r <- length(unique(b)); nb <- length(unique(s))
   mains_per_b <- tapply(m, b, function(v) length(unique(v)))
   rows_per_wp <- table(b, m); rows_per_wp <- rows_per_wp[rows_per_wp > 0]
@@ -305,8 +312,7 @@ split_layout_check <- function(d, design, main, sub, blk) {
   bad <- function(...) div(class = "alert alert-warning small mb-2", icon("triangle-exclamation"), " ", ...)
   if (all(rows_per_wp == 1)) return(bad(strong(blk), " gives a different value to every row within each level of ", main, ", so it numbers the sub plots, not the ", if (design == "SplitCRD") "main plots." else "blocks."))
   if (r > 1 && all(mains_per_b == 1)) return(bad(strong(blk), sprintf(" has %d values and each belongs to a single level of %s, so it numbers the main plots across the whole trial", r, main),
-    if (design == "SplitRCBD") tagList(" rather than grouping them into blocks. If the main plots were not laid out in blocks, choose ", strong("Split plot in CRD"), "; otherwise choose the column that holds the block.")
-    else tagList(". Renumber the main plots from 1 within each level of ", main, " (1, 2, 3, ... for each level) so that each number appears once with every level.")))
+    " rather than grouping them into blocks. If the main plots were not laid out in blocks, choose ", strong("Split plot in CRD"), "; otherwise choose the column that holds the block."))
   if (any(cnt != 1)) return(bad(sprintf("The layout is not balanced: %d of the %d %s x %s x %s combinations are missing and %d appear more than once. Check that %s is the %s column.",
                                         sum(cnt == 0), length(cnt), blk, main, sub, sum(cnt > 1), blk, if (design == "SplitCRD") "replication" else "block")))
   df_rcbd <- (r - 1) * (a - 1); df_crd <- a * (r - 1)
@@ -322,15 +328,15 @@ rep_layout_check <- function(d, design, trt, time, blk) {
   crd <- design == "RepCRD"
   if (length(unique(c(trt, time, blk))) < 3) return(div(class = "alert alert-warning small", "Choose three different columns for the treatment, the time and the ", if (crd) "plot number." else "block."))
   keep <- !star_is_blank(d[[trt]]) & !star_is_blank(d[[time]]) & !star_is_blank(d[[blk]])
-  m <- star_squash_space(as.character(d[[trt]][keep])); s <- star_squash_space(as.character(d[[time]][keep])); b <- star_squash_space(as.character(d[[blk]][keep]))
+  m <- star_clean_label(d[[trt]][keep]); s <- star_clean_label(d[[time]][keep]); b <- star_clean_label(d[[blk]][keep])
+  if (crd) b <- as.character(.star_plots_within(data.frame(b = b, m = m), "b", "m")$b)  # numbered through the trial: counted within each treatment, as the analysis does
   a <- length(unique(m)); r <- length(unique(b)); nt <- length(unique(s))
   rows_per_plot <- table(b, m); rows_per_plot <- rows_per_plot[rows_per_plot > 0]
   cnt <- table(b, m, s)
   bad <- function(...) div(class = "alert alert-warning small mb-2", icon("triangle-exclamation"), " ", ...)
   if (all(rows_per_plot == 1)) return(bad(strong(blk), " gives a different value to every row within each treatment, so it does not say which plot was measured at each time. Choose the column that numbers the ", if (crd) "plots (pots) within each treatment." else "blocks."))
   if (r > 1 && all(tapply(m, b, function(v) length(unique(v))) == 1)) return(bad(strong(blk), sprintf(" has %d values and each belongs to a single treatment, so it numbers the plots across the whole trial", r),
-    if (crd) tagList(". Renumber the plots from 1 within each treatment (1, 2, 3, ... for each) so that each number appears once with every treatment.")
-    else tagList(" rather than grouping them into blocks. If the plots were not laid out in blocks, choose ", strong("Repeated measures over time: CRD"), ".")))
+    " rather than grouping them into blocks. If the plots were not laid out in blocks, choose ", strong("Repeated measures over time: CRD"), "."))
   if (any(cnt != 1)) return(bad(sprintf("Not every plot has exactly one value at each time: %d of the %d %s x %s x %s combinations are missing and %d appear more than once. Check that %s is the %s column; plots with a missing measurement must be removed or filled in.",
                                         sum(cnt == 0), length(cnt), blk, trt, time, sum(cnt > 1), blk, if (crd) "plot" else "block")))
   div(class = "alert alert-light border small mb-2",
@@ -402,20 +408,20 @@ advice_ui <- function(rc, current, prefix, kept, current_label) {
   if (is.null(rc)) return(NULL)
   cls <- paste("alert", c(green = "alert-success", yellow = "alert-warning", red = "alert-danger")[[rc$light]])
   title <- div(span(class = paste0("light-dot light-", rc$light)),
-               strong(c(green = "Assumptions met", yellow = "Mild departure: the analysis is robust", red = "Clear violation: another method is advised")[[rc$light]]))
-  obs <- div(class = "mt-1", icon("magnifying-glass"), " ", strong("Observation: "), rc$observed)
+               strong(c(green = "Assumptions met", yellow = "Mild departure: the analysis is robust", red = "Clear violation: another method is advised")[[rc$light]] |> msg_ui()))
+  obs <- div(class = "mt-1", icon("magnifying-glass"), " ", strong("สิ่งที่พบ (Observation): "), msg_ui(trimws(gsub(" +", " ", rc$observed))))
   ids <- vapply(rc$options, function(o) o$id, "")
   if (current %in% ids) return(div(class = paste(cls, "small"), title, obs,
-    div(class = "mt-1", icon("circle-check"), sprintf(" You are using %s, a recommended method; the choice remains yours.", current_label))))
-  rec <- div(class = "mt-1", icon("lightbulb"), " ", strong("Recommendation: "), rc$advice)
+    div(class = "mt-1", icon("circle-check"), " ", msg_ui(sprintf("You are using %s, a recommended method; the choice remains yours.", current_label)))))
+  rec <- div(class = "mt-1", icon("lightbulb"), " ", strong("คำแนะนำ (Recommendation): "), msg_ui(rc$advice))
   if (!length(ids)) return(div(class = paste(cls, "small"), title, obs, rec))
-  if (isTRUE(kept)) return(div(class = paste(cls, "small"), title, obs, div(class = "mt-1", icon("circle-info"), sprintf(" You chose to continue with %s.", current_label))))
+  if (isTRUE(kept)) return(div(class = paste(cls, "small"), title, obs, div(class = "mt-1", icon("circle-info"), " ", msg_ui(sprintf("You chose to continue with %s.", current_label)))))
   opts <- lapply(seq_along(rc$options), function(i) { o <- rc$options[[i]]
-    div(class = "mt-2 d-flex flex-wrap align-items-center gap-2", if (!is.null(o$goal)) span(paste0(o$goal, ":")),
+    div(class = "mt-2 d-flex flex-wrap align-items-center gap-2", if (!is.null(o$goal)) span(msg_ui(o$goal)),
         actionButton(paste0(prefix, "_", o$id), o$label, class = if (i == 1) "btn-light btn-sm border" else "btn-light btn-sm border")) })
   div(class = cls, title, obs, rec, opts,
       div(class = "mt-2", actionButton(paste0(prefix, "_stay"), sprintf("Continue with %s", current_label), class = "btn-light btn-sm border")),
-      div(class = "small text-muted mt-1", "Advice only: the analyst decides which method to report."))
+      div(class = "small text-muted mt-1", msg_ui("Advice only: the analyst decides which method to report.")))
 }
 # the R code that repeats an analysis, folded under a one-line heading: most users never need it, and those who want
 # to check the results or rerun them in R open it. `missing` is shown instead when there is no code for the analysis.
@@ -468,6 +474,13 @@ stale_note <- function(button) div(class = "alert alert-warning d-flex justify-c
   span(icon("triangle-exclamation"), " ", strong("The settings have changed since the last run."),
        " The results below are from the earlier settings, so they are greyed out and copying and downloading are paused."),
   tags$button(type = "button", class = "btn btn-warning btn-sm flex-none", onclick = sprintf("document.getElementById('%s').click()", button), icon("rotate-right"), " Run again"))
+# the result of a run for the message area. Run pressed before a file is uploaded or a variable is chosen stops on req(),
+# which Shiny shows as an empty screen; say what is missing instead (the reason given by validate(), when there is one)
+run_result <- function(expr) tryCatch(expr, shiny.silent.error = function(e) {
+  msg <- conditionMessage(e)
+  structure(list(message = if (nzchar(msg)) msg else "Nothing was analysed: upload a file or choose the variables on the left first, then press Run again."), class = "run_missing")
+})
+missing_note <- function(r) if (inherits(r, "run_missing")) div(class = "alert alert-warning", icon("triangle-exclamation"), " ", msg_ui(r$message))
 error_box <- function(msg) div(class = "alert alert-danger d-flex justify-content-between align-items-center gap-2",
   div(icon("triangle-exclamation", class = "me-2"), strong("พบข้อผิดพลาด: "), msg_ui(msg)),
   tags$button(type = "button", class = "btn btn-sm btn-outline-danger bg-white flex-none", onclick = "var el = document.getElementById('open_feedback'); if (el) el.click();", icon("comment-dots"), " แจ้งปัญหานี้"))
