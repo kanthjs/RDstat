@@ -56,6 +56,9 @@ for (k in names(results)) {
   txt <- c(txt[seq_len(a)], enc2utf8(unlist(results[[k]]())), txt[b:length(txt)])
 }
 if ("--check" %in% commandArgs(TRUE)) {
-  if (!identical(txt, old)) stop("The results in docs/USER_GUIDE_TH.md are not those of the app: run Rscript scripts/guide_results.R", call. = FALSE)
+  if (!identical(txt, old)) {
+    cat("In the guide, not from the app:", setdiff(old, txt), "From the app, not in the guide:", setdiff(txt, old), sep = "\n  ")
+    stop("The results in docs/USER_GUIDE_TH.md are not those of the app: run Rscript scripts/guide_results.R", call. = FALSE)
+  }
   cat("ok   the results in the Thai guide are those of the app\n")
 } else { writeLines(txt, guide, useBytes = TRUE); cat("updated", length(results), "examples in", guide, "\n") }
