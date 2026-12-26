@@ -719,13 +719,12 @@ ui <- bslib::page_navbar(
             tabPanel(
               "Results",
               br(),
-              stale_dim(uiOutput("results_ui")),
-              br(),
-              stale_dim(conditionalPanel(
-                "input.go_aov > 0",
+              download_bar(
+                "go_aov",
                 downloadButton("dl_xlsx", "Download Excel (.xlsx)"),
                 downloadButton("dl_doc", "Download report (Word)")
-              ))
+              ),
+              stale_dim(uiOutput("results_ui"))
             ),
             tabPanel("All traits", br(), stale_dim(multi_trait_ui())),
             tabPanel("Data", br(), uiOutput("data_ui")),
